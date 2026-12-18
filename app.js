@@ -2795,6 +2795,8 @@ function loadedBoards() {
 // source is hidden and the options and button act on the list instead.
 function setEditMode(on) {
   editMode = on;
+  // A loaded deck switches the page to two columns (boxes left, cards right)
+  document.querySelector("main").classList.toggle("loaded", on);
   $("source-row").classList.toggle("hidden", on);
   $("bulk-note").classList.toggle("hidden", !on);
   const title = $("controls-title");
@@ -3968,6 +3970,15 @@ $("home-link").addEventListener("click", (e) => {
 });
 $("retry-btn").addEventListener("click", onRetryFailed);
 $("generate-btn").addEventListener("click", onGeneratePdf);
+
+// The left column (loaded deck) stays in view while the cards scroll, but
+// only when it fits in the window: otherwise its bottom would be out of reach
+{
+  const side = $("side");
+  const fit = () => side.classList.toggle("fits", side.offsetHeight <= window.innerHeight - 32);
+  new ResizeObserver(fit).observe(side);
+  window.addEventListener("resize", fit);
+}
 
 // Print options, remembered in the browser (a per-viewer convenience)
 for (const [id, key] of [

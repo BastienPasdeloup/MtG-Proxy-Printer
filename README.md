@@ -93,6 +93,10 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    The deck's header then gives the number of proxies to print and of pages (with the paper
    format): it follows the print settings below (both faces of double-faced cards or the fronts
    only, a page of backs per page with **Card backs** ticked).
+   The page then splits in two: the cards take the right two thirds, and the left third holds
+   the edit box, the print settings and the legend (the start page only shows the load box). That
+   column stays in view while the cards scroll when it fits in the window; on narrow screens
+   everything goes back to one column, the cards right under the edit box.
    Once a list is loaded, the source tabs give way to **Edit the whole list**: the same options
    (card language, translator, preferred versions, and under **Also include** the tokens and,
    when the list has them, the sideboard and "Considering" boards) now apply to the loaded list, with **Update the list** instead of **Load
@@ -132,7 +136,7 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    cards' rounded corners squared off for a clean cut: the corner is filled, in the image itself,
    with the card's border right next to it (black, white, or the artwork on borderless frames), so
    nothing shows where four cards meet, with or without cut lines. The **Print settings** box
-   under the card grid, next to the button, sets what is printed (all remembered in the browser):
+   in the left column, with the button, sets what is printed (all remembered in the browser):
    - **Paper**: A4 (default) or US Letter. The 3 × 3 grid stays centered on either; on Letter the
      cut marks are shortened to keep clear of the narrower top and bottom margins.
    - **Card size**: 62 × 87 mm (default), slightly under a real card so the proxy slides into

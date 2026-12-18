@@ -151,8 +151,53 @@ main {
 
 /* The last panel's bottom margin would add to the footer's own padding:
    drop it so the gap above the footer matches the one under the header. */
-main > :last-child {
+main > :last-child,
+#side > :last-child {
   margin-bottom: 0;
+}
+
+/* Start page: only the load box. Print settings and legend come with a
+   loaded deck. */
+main:not(.loaded) .print-panel,
+main:not(.loaded) .legend {
+  display: none;
+}
+
+/* Loaded deck: boxes in a column on the left (a third), cards on the right.
+   The column stays in view while the cards scroll when it fits in the
+   window (class set by app.js), else it scrolls with the page. */
+main.loaded {
+  max-width: 1600px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+main.loaded #side.fits {
+  position: sticky;
+  top: 1rem;
+}
+
+main.loaded #deck-section {
+  min-width: 0;
+}
+
+/* Narrow windows: one column again, the cards right under the edit box */
+@media (max-width: 900px) {
+  main.loaded {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  main.loaded #side {
+    display: contents;
+  }
+
+  main.loaded #controls { order: 1; }
+  main.loaded #deck-section { order: 2; margin-bottom: 1.5rem; }
+  main.loaded .print-panel { order: 3; }
+  main.loaded .legend { order: 4; margin-bottom: 0; }
 }
 
 /* Every box (deck, print settings, legend, popups) shares the print
@@ -1020,17 +1065,8 @@ button.primary:disabled {
   margin-top: 0.5rem;
 }
 
-/* Print settings box, under the card grid: options stacked on the left,
-   the Generate button on the right (below them on narrow screens) */
-/* Heading, options, then the Generate button at the bottom, centered */
-.print-panel {
-  background: var(--panel);
-  border: 2px solid var(--accent);
-  border-radius: 12px;
-  padding: 1.2rem 1.4rem;
-  margin: 2rem 0;
-}
-
+/* Print settings box (a .panel): heading, options, then the Generate
+   button at the bottom, centered */
 
 .print-panel h3::before {
   content: "🖨️ ";
