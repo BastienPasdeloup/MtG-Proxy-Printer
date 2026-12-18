@@ -82,6 +82,8 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
      language other than English: exactly the deck page's printings, translated by overlay when
      they were never printed in the card language). The fallback is remembered per source tab;
      the Moxfield tab starts on *As on the deck page*, the others on *Fewest translations*.
+     With English cards the fallback list is hidden: every printing is English, so both come down
+     to the deck page's printing, else the most classic-looking one.
 
    The rules the list was built with (taken by **Load Cards** or **Update the list**) also pick
    the printing of cards added later with the "+" tile — even if the controls were changed since

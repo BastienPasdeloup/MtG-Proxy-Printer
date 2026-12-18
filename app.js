@@ -4187,6 +4187,10 @@ function updateOptionalControls() {
   const sel = $("preferred-version");
   sel.querySelector('option[value="source"]').hidden = !(rich && translating);
   sel.value = fallbackPref();
+  // In English every printing is an English one: both fallbacks come down to
+  // the deck page's printing, else the best print, so there is nothing to pick
+  sel.classList.toggle("hidden", !translating);
+  showCriteriaElse();
   const boards = editMode ? loadedBoards() : deckBoards;
   $("sideboard-wrap").classList.toggle("hidden", !boards?.sideboard);
   $("maybeboard-wrap").classList.toggle("hidden", !boards?.maybeboard);
@@ -4337,7 +4341,13 @@ function renderCriteria() {
     if (opt.value && opt.value !== "sets") opt.hidden = versionCriteria.includes(opt.value);
   }
   add.value = "";
-  $("criteria-else").classList.toggle("hidden", !versionCriteria.length);
+  showCriteriaElse();
+}
+
+// "otherwise", between the criteria and the fallback list, when both show
+function showCriteriaElse() {
+  $("criteria-else").classList.toggle("hidden",
+    !versionCriteria.length || $("language").value === "en");
 }
 $("criteria-add").addEventListener("change", async (e) => {
   const c = e.target.value;
