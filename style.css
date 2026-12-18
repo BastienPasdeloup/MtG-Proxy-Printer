@@ -216,6 +216,39 @@ summary {
   font-size: 0.9rem;
 }
 
+/* How to bring a Moxfield deck in, between the URL field and the paste box */
+.moxfield-help-body {
+  margin-top: 0.5rem;
+  padding: 0.7rem 1rem;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.moxfield-help-body p {
+  margin: 0.3rem 0;
+}
+
+.moxfield-help-body ol {
+  margin: 0.4rem 0;
+  padding-left: 1.4rem;
+}
+
+.moxfield-help-body li {
+  margin: 0.25rem 0;
+}
+
+.moxfield-help-body code {
+  background: var(--bg);
+  border-radius: 4px;
+  padding: 0.05rem 0.35rem;
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
 button.primary {
   background: var(--accent);
   color: #1a1508;

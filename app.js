@@ -138,13 +138,16 @@ function parseDeckText(text) {
       // preferred version, like a deck page's
       const rest = m[2].replace(/(\s+\*[A-Z]+\*)+\s*$/i, "");
       const pm = rest.match(/^(.*?)\s*[([]([A-Z0-9]{2,6})[)\]]\s*(\S*)\s*$/i);
-      const name = (pm ? pm[1] : rest).trim();
+      // Moxfield writes double-faced and split cards "Front / Back"
+      const name = (pm ? pm[1] : rest).trim().replace(/\s\/\s/g, " // ");
       const print = pm?.[3] ? { set: pm[2].toLowerCase(), cn: pm[3] } : null;
       entries.push({ name, qty: parseInt(m[1], 10), section: explicitSB ? "sideboard" : section, print });
       if (section === "mainboard" && !explicitSB) sawMain = true;
     }
   }
-  return { title: t("deck.pasted"), entries };
+  // An export with printings (Moxfield, Arena) is a whole deck page: group it
+  // by card type like one; a hand-typed list keeps its own order
+  return { title: t("deck.pasted"), entries, sortByType: entries.some((e) => e.print) };
 }
 
 // Archidekt exposes the whole deck as JSON (no CORS headers for us, so it
@@ -322,6 +325,7 @@ async function fetchDecklist() {
     // Moxfield cannot be read from here (see PROXIES): point to its export,
     // and once a list is pasted, use it alone
     if (!pasted) {
+      $("moxfield-help").open = true;
       $("paste-fallback").open = true;
       throw new Error(t("err.moxfield"));
     }
@@ -3736,6 +3740,9 @@ function refreshDeckBoards() {
 
 $("deck-url").addEventListener("input", () => { updateOptionalControls(); refreshDeckBoards(); });
 $("deck-text").addEventListener("input", refreshDeckBoards);
+$("moxfield-help").addEventListener("toggle", () => {
+  if ($("moxfield-help").open) $("paste-fallback").open = true;
+});
 $("language").addEventListener("change", updateOptionalControls);
 
 // The card language defaults to the interface language, and keeps following

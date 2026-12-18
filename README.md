@@ -9,11 +9,19 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    **CubeCobra** URL and/or paste a plain-text decklist (both load together when both are given). With no input at all,
    **Load Cards** offers to start an empty deck built card by card with the "+" tile.
    **Moxfield** decks cannot be read from their URL any more: Moxfield refuses requests coming
-   through the CORS proxies (it asks for an API key) and allows no cross-origin request, so a
-   Moxfield URL just explains what to do instead — export the deck from Moxfield (**Export**
-   button) and paste the list. A pasted list in the Moxfield or Arena format
-   (`4 Lightning Bolt (2X2) 117 *F*`) keeps each card's printing, like a deck page, and its
-   `SIDEBOARD:` / `MAYBEBOARD:` headers fill the sideboard and "Considering" boards.
+   through the CORS proxies (it asks for an API key) and allows no cross-origin request. The
+   **Moxfield special case** section, between the URL field and the paste box, gives the steps
+   instead (a Moxfield URL opens it):
+   1. on the deck's Moxfield page, **More** → **Download / Export**;
+   2. **Copy for Moxfield** — the only one of its formats that keeps each card's set and collector
+      number (`1 Sol Ring (SLD) 2560 *F*`; *Copy for Arena / MTGO / Plain Text* only copy names);
+   3. paste the list in the paste box and **Load Cards**.
+
+   Such a list keeps each card's printing, like a deck page, and is grouped by card type like one.
+   Foil / etched markers (`*F*`, `*E*`) are ignored, Moxfield's "Front / Back" double-faced names
+   are read as `Front // Back`, and `SIDEBOARD:` / `MAYBEBOARD:` headers fill the sideboard and
+   "Considering" boards. With a card language other than English, **Preferred version** set to
+   *As on the deck page* keeps exactly those printings.
    A CubeCobra address may be either a drafted deck (`cubecobra.com/cube/deck/…`) or a whole cube
    (`cubecobra.com/cube/overview/…`, `/cube/list/…`, …). A deck belongs to a draft with one seat per
    drafter: the first seat is loaded, and `?seat=N` appended to the URL picks another one.

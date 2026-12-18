@@ -52,6 +52,11 @@
         <input type="url" id="deck-url" placeholder="https://…">
       </div>
 
+      <details id="moxfield-help" class="moxfield-help">
+        <summary data-i18n="moxfield.title">Moxfield special case</summary>
+        <div class="moxfield-help-body" data-i18n-html="moxfield.help"><p>Moxfield no longer lets other sites read its decks, so a Moxfield URL cannot be loaded here. Copy the list from Moxfield instead:</p><ol><li>On the deck's Moxfield page, click <strong>More</strong>, then <strong>Download / Export</strong>.</li><li>Click <strong>Copy for Moxfield</strong>: it is the only format that keeps the set and collector number of each card (<code>1 Sol Ring (SLD) 2560 *F*</code>). The other buttons only copy the names.</li><li>Paste the list in the manual paste box below and click <strong>Load Cards</strong>.</li></ol><p>The sideboard and double-faced cards are recognized, foil and etched markers are ignored. With a card language other than English, set <strong>Preferred version</strong> to <em>As on the deck page</em> to keep exactly these printings.</p></div>
+      </details>
+
       <details id="paste-fallback">
         <summary data-i18n="ctrl.paste">…and/or paste a decklist manually (e.g. a Moxfield export)</summary>
         <textarea id="deck-text" rows="8"
