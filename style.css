@@ -257,11 +257,6 @@ dialog h3 {
   margin-bottom: 0;
 }
 
-/* Long option texts (translator, versions) must not overflow narrow screens */
-.control-row select {
-  max-width: 100%;
-}
-
 .control-row.inline > div {
   min-width: 0;
   max-width: 100%;
@@ -308,11 +303,15 @@ textarea {
   font-family: inherit;
 }
 
-/* Every dropdown has the print settings' size */
+/* Every dropdown has the print settings' size, and is as wide as its
+   longest option, but never wider than its box (longer labels get cut) */
 select {
   padding: 0.3rem 0.5rem;
   font-size: 0.9rem;
   cursor: pointer;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
 }
 
 input[type="url"] {
@@ -518,11 +517,8 @@ summary {
   gap: 0.4rem;
 }
 
-/* Its long labels would stretch it across the box: capped, they get cut */
 #preferred-version {
   flex: 0 1 auto;
-  min-width: 0;
-  max-width: min(100%, 20rem);
 }
 
 .criteria-else {
@@ -1113,8 +1109,9 @@ button.primary:disabled {
   color: var(--text);
 }
 
+/* Not stretched to the column (as wide as the longest of the two) */
 .print-format select {
-  max-width: 100%;
+  justify-self: start;
 }
 
 label.check {
