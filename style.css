@@ -227,17 +227,20 @@ summary {
   margin-bottom: 0.4rem;
 }
 
+/* Tabs sit on the panel's top border; the active one opens into it, marked
+   by a thin accent line on top */
 .source-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
+  margin-bottom: -1px;
 }
 
 .source-tab {
-  background: var(--panel-2);
+  position: relative;
+  background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 8px 8px 0 0;
-  border-bottom: none;
   color: var(--muted);
   padding: 0.45rem 0.95rem;
   font-size: 0.9rem;
@@ -251,9 +254,10 @@ summary {
 }
 
 .source-tab[aria-selected="true"] {
-  background: var(--bg);
-  color: var(--accent);
-  border-color: var(--accent);
+  background: var(--panel-2);
+  color: var(--text);
+  border-bottom-color: var(--panel-2);
+  box-shadow: inset 0 2px 0 var(--accent);
   font-weight: 600;
 }
 
@@ -263,14 +267,25 @@ summary {
 }
 
 .source-panel {
-  background: var(--bg);
-  border: 1px solid var(--accent);
+  background: var(--panel-2);
+  border: 1px solid var(--border);
   border-radius: 0 8px 8px 8px;
   padding: 0.9rem 1rem;
 }
 
 .source-panel textarea {
   margin-top: 0;
+}
+
+.source-panel input,
+.source-panel select,
+.source-panel textarea {
+  background: var(--panel);
+}
+
+.source-panel .precon-item:hover,
+.source-panel .precon-item[aria-selected="true"] {
+  background: var(--panel);
 }
 
 /* Each tab's text (URL label, hint, Moxfield steps): plain text above its field */
@@ -430,7 +445,7 @@ summary {
   }
 
   .source-tab[aria-selected="true"] {
-    border-color: var(--accent);
+    border-bottom-color: var(--border);
   }
 
   .source-panel {

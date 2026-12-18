@@ -2025,11 +2025,11 @@ async function buildCardEntry(englishCard, lang, loc, eng, prefPrint, versionMod
   const prints = [...langPrints, ...engPrints]
     .sort((a, b) => (a.released_at || "").localeCompare(b.released_at || ""));
 
-  // Default print selection. The user's preferred sets come first
-  // (setPrefs.first, in order): the card's printing in the first of them that
-  // has it, in the chosen language if there is one, else in English. Then,
-  // with a deck-page printing (Archidekt, CubeCobra, a precon, or a pasted
-  // Moxfield / Arena export):
+  // Default print selection. The user's preferred versions come first
+  // (setPrefs.mode, see preferredPrint): a printing of that kind, in the
+  // chosen language if there is one, else in English. Then, with a deck-page
+  // printing (Archidekt, CubeCobra, a precon, or a pasted Moxfield / Arena
+  // export):
   // - "language" mode: that printing in the chosen language, else any print
   //   in the chosen language, else that printing in English (overlay).
   // - "source" mode: that printing in the chosen language (same artwork),
@@ -2046,7 +2046,7 @@ async function buildCardEntry(englishCard, lang, loc, eng, prefPrint, versionMod
     }
     return null;
   };
-  let best = inSets(setPrefs.first);
+  let best = preferredPrint(englishCard, prints, lang, setPrefs, bestOf, inSets);
   if (!best && prefPrint) {
     const match = (p, l) =>
       p.set === prefPrint.set && p.collector_number === prefPrint.cn && p.lang === l;
@@ -2083,6 +2083,58 @@ async function buildCardEntry(englishCard, lang, loc, eng, prefPrint, versionMod
     entry.printedName = faceName(0) || langPrints[0]?.printed_name || englishCard.name;
   }
   return entry;
+}
+
+// The printing asked for by the "Preferred versions" choice, or null when
+// the card has none of that kind (it then gets the default choice). Tokens
+// only follow specific sets: their translation overlay is calibrated on the
+// modern token frame.
+// - oldframe: 1993 / 1997 frames (original cards and retro-frame reprints)
+// - fullart: full-art or borderless printings
+// - altart: an illustration other than the card's usual one (the one most
+//   of its printings use)
+// - first / recent: its first / latest paper printing
+// - sets: the first of the chosen sets that printed it
+const OLD_FRAMES = new Set(["1993", "1997"]);
+function preferredPrint(englishCard, prints, lang, setPrefs, bestOf, inSets) {
+  const mode = setPrefs.mode;
+  if (mode === "sets") return inSets(setPrefs.sets);
+  if (TOKEN_LAYOUTS.has(englishCard.layout) || !prints.length) return null;
+  const inLangFirst = (pool) =>
+    bestOf(pool.filter((p) => p.lang === lang)) || bestOf(pool.filter((p) => p.lang === "en")) || null;
+  const art = (p) => p.illustration_id || p.card_faces?.[0]?.illustration_id || null;
+  switch (mode) {
+    case "oldframe":
+      return inLangFirst(prints.filter((p) => OLD_FRAMES.has(p.frame)));
+    case "fullart":
+      return inLangFirst(prints.filter((p) => p.full_art || p.border_color === "borderless"));
+    case "altart": {
+      const uses = new Map(); // illustration -> distinct printings using it
+      for (const p of prints) {
+        const id = art(p);
+        if (!id) continue;
+        if (!uses.has(id)) uses.set(id, new Set());
+        uses.get(id).add(`${p.set}|${p.collector_number}`);
+      }
+      if (uses.size < 2) return null;
+      const usual = [...uses].sort((a, b) => b[1].size - a[1].size)[0][0];
+      return inLangFirst(prints.filter((p) => art(p) && art(p) !== usual));
+    }
+    case "first":
+    case "recent": {
+      const today = new Date().toISOString().slice(0, 10);
+      const dated = prints.filter((p) => p.released_at && p.released_at <= today);
+      if (!dated.length) return null;
+      const date = dated.map((p) => p.released_at).sort()[mode === "first" ? 0 : dated.length - 1];
+      // That exact printing (a set like Secret Lair spans many dates), in the
+      // chosen language when it was printed in it
+      const target = bestOf(dated.filter((p) => p.released_at === date));
+      return prints.find((p) => p.set === target.set &&
+        p.collector_number === target.collector_number && p.lang === lang) || target;
+    }
+    default:
+      return null;
+  }
 }
 
 // Whether the selected print could take a translation overlay (regardless
@@ -2352,8 +2404,8 @@ async function loadEntries(entries, lang, sortByType = false, deckSets = []) {
   setStatus(t("status.lookup"), 0.09);
   const englishMap = await findLocalizedBatch(oracleIds, "en");
 
-  const versionMode = $("preferred-version").value || "language";
-  const setPrefs = { first: preferredSetCodes, last: deckSets };
+  const setPrefs = { mode: versionPref(), sets: preferredSetCodes, last: deckSets };
+  const versionMode = setPrefs.mode === "source" ? "source" : "language";
   const total = entries.length;
   let done = 0;
   const failed = [];
@@ -3423,7 +3475,10 @@ async function addCustomCard(name, qty = 1, { card = null, section = "mainboard"
   // A token picked from its thumbnail keeps that artwork when it has no
   // printing in the chosen language
   const prefPrint = card ? { set: card.set, cn: card.collector_number } : undefined;
-  const built = await buildCardEntry(englishCard, lang, loc, eng, prefPrint);
+  // A card typed by name follows the preferred versions; one picked from its
+  // thumbnail keeps that printing
+  const built = await buildCardEntry(englishCard, lang, loc, eng, prefPrint, "language",
+    card ? {} : { mode: versionPref(), sets: preferredSetCodes });
 
   // Card already in the list: add a SECOND entry only if we can give it a
   // printing different from every copy already present (so the two show
@@ -3780,6 +3835,7 @@ const SOURCES = {
   manual: { text: true, hint: "source.hint.manual" },
 };
 let deckSource = "archidekt";
+const MANUAL_PLACEHOLDER = $("deck-text").placeholder; // an example decklist
 let preconChoice = null; // MTGJSON file name of the chosen precon
 
 function deckInputs() {
@@ -3808,6 +3864,7 @@ function showSource() {
     $("deck-url-label").textContent = deckSource === "cubecobra" ? t("source.url.cube") : t("source.url", { site });
     $("deck-url").placeholder = src.placeholder;
   }
+  $("deck-text").placeholder = deckSource === "moxfield" ? t("source.paste") : MANUAL_PLACEHOLDER;
   $("source-hint").textContent = src.hint ? t(src.hint) : "";
   $("source-hint").classList.toggle("hidden", !src.hint);
   if (src.precon) renderPrecons();
@@ -3831,8 +3888,6 @@ function selectSource(name, focus = false) {
 
 // Precon list: filtered by type (Commander decks first) and by every word of
 // the search, matched against the deck name, its set code and set name.
-// Only the first matches are shown, the rest asks for a narrower search.
-const PRECON_SHOWN = 60;
 let preconTypesFilled = false;
 
 async function renderPrecons() {
@@ -3870,7 +3925,7 @@ async function renderPrecons() {
     const hay = `${d.name} ${d.code} ${setName.get(d.code) || ""}`.toLowerCase();
     return words.every((w) => hay.includes(w));
   });
-  const items = matches.slice(0, PRECON_SHOWN).map((d) => {
+  const items = matches.map((d) => {
     const li = document.createElement("li");
     const btn = document.createElement("button");
     btn.type = "button";
@@ -3894,7 +3949,6 @@ async function renderPrecons() {
     return li;
   });
   if (!matches.length) items.push(note(t("precon.none")));
-  else if (matches.length > PRECON_SHOWN) items.push(note(t("precon.more", { n: matches.length - PRECON_SHOWN })));
   list.replaceChildren(...items);
 }
 
@@ -3902,9 +3956,10 @@ async function renderPrecons() {
 // - the translator and the version preference only matter when the cards are
 //   not kept in English (in English the deck page's own printing is used, so
 //   there is no version to prefer and nothing to translate),
-// - the version preference needs a source that gives the printing of each
-//   card (Archidekt, CubeCobra, a precon, or a pasted Moxfield / Arena
-//   export),
+// - "As on the deck page" (preferred versions) needs a source that gives the
+//   printing of each card (Archidekt, CubeCobra, a precon, or a pasted
+//   Moxfield / Arena export) and a card language other than English (in
+//   English it is the default choice),
 // - the sideboard and "Considering" filters are only offered once the deck
 //   entered is known to have that board, so with nothing (or nothing
 //   readable) entered only the tokens filter is left.
@@ -3916,7 +3971,13 @@ function updateOptionalControls() {
     /[([][A-Z0-9]{2,6}[)\]]\s*\S/i.test(pasted);
   const translating = $("language").value !== "en";
   $("translator-wrap").classList.toggle("hidden", !translating);
-  $("version-wrap").classList.toggle("hidden", !(rich && translating));
+  const sel = $("preferred-version");
+  sel.querySelector('option[value="source"]').hidden = !(rich && translating);
+  sel.value = versionPref();
+  const mode = sel.value;
+  $("version-extra").classList.toggle("hidden", ["language", "source"].includes(mode));
+  $("prefset-wrap").classList.toggle("hidden", mode !== "sets");
+  if (mode === "sets") fillSetSuggestions();
   $("sideboard-wrap").classList.toggle("hidden", !deckBoards?.sideboard);
   $("maybeboard-wrap").classList.toggle("hidden", !deckBoards?.maybeboard);
 }
@@ -3973,8 +4034,23 @@ $("deck-text").addEventListener("input", () => { updateOptionalControls(); refre
 $("precon-search").addEventListener("input", renderPrecons);
 $("precon-type").addEventListener("change", renderPrecons);
 
-// Preferred sets: Scryfall set codes in priority order (see buildCardEntry),
-// picked by name or code and remembered in the browser.
+// Preferred versions (see preferredPrint), remembered in the browser. The
+// stored choice stays "source" while that option is unavailable, so it
+// comes back with a deck that gives printings.
+let storedVersionPref = "language";
+try { storedVersionPref = localStorage.getItem("mtg-proxy-version") || "language"; } catch { /* private mode */ }
+function versionPref() {
+  const opt = $("preferred-version").querySelector(`option[value="${storedVersionPref}"]`);
+  return opt && !opt.hidden ? storedVersionPref : "language";
+}
+$("preferred-version").addEventListener("change", (e) => {
+  storedVersionPref = e.target.value;
+  try { localStorage.setItem("mtg-proxy-version", storedVersionPref); } catch { /* private mode */ }
+  updateOptionalControls();
+});
+
+// Specific sets: Scryfall set codes in priority order, picked by name or
+// code and remembered in the browser.
 let preferredSetCodes = [];
 try {
   const stored = JSON.parse(localStorage.getItem("mtg-proxy-pref-sets") || "[]");
@@ -4037,7 +4113,6 @@ $("prefset-input").addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); addPreferredSet(true); }
 });
 renderPreferredSets();
-if (preferredSetCodes.length) fillSetSuggestions();
 
 // Source tabs: click, or arrow keys between tabs (one tab stop for the group)
 const sourceTabs = [...document.querySelectorAll(".source-tab")];

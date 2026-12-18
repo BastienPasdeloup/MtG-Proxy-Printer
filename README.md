@@ -15,20 +15,20 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
      one seat per drafter: the first seat is loaded, and `?seat=N` appended to the URL picks another one.
    - **Moxfield** decks cannot be read from their URL any more: Moxfield refuses requests coming
      through the CORS proxies (it asks for an API key) and allows no cross-origin request. Its tab
-     (which a pasted Moxfield URL opens) gives the steps above a paste box:
+     (which a pasted Moxfield URL opens) gives the steps above its paste box ("Paste the decklist here"):
      1. on the deck's Moxfield page, **More** → **Download / Export**;
      2. **Copy for Moxfield** — the only one of its formats that keeps each card's set and collector
         number (`1 Sol Ring (SLD) 2560 *F*`; *Copy for Arena / MTGO / Plain Text* only copy names);
      3. paste the list and **Load Cards**.
-   - **Precons** lists the official preconstructed decks from [MTGJSON](https://mtgjson.com)
-     (Commander decks by default; a type filter offers the others — theme decks, duel decks,
+   - **Precons** lists the official preconstructed decks from [MTGJSON](https://mtgjson.com), all of
+     them in a scrolling list (Commander decks by default; a type filter offers the others — theme decks, duel decks,
      Jumpstart, Secret Lair drops…, digital-only products left out), searched by deck name, set
      code or set name. A precon loads with each card's exact original printing (commander and
      sideboard included) and turns **Tokens** to *Include*: the tokens MTGJSON lists for the deck
      (recent decks only) come with their own printing, the others are found like any deck's
      tokens and taken from the deck's token set (`T` + its code, e.g. `TC13`) when Scryfall has it
      there. With a card language other than English, its cards come in that language whenever
-     that printing was printed in it (older precons often were), or else per **Preferred version**.
+     that printing was printed in it (older precons often were), or else per **Preferred versions**.
    - **Manual entry** takes a plain-text decklist, one card per line with its quantity; a blank
      line or a `Sideboard` line starts the sideboard.
 
@@ -36,11 +36,11 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    deck page, and is grouped by card type like one. Foil / etched markers (`*F*`, `*E*`) are
    ignored, Moxfield's "Front / Back" double-faced names are read as `Front // Back`, and
    `SIDEBOARD:` / `MAYBEBOARD:` headers fill the sideboard and "Considering" boards. With a card
-   language other than English, **Preferred version** set to *As on the deck page* keeps exactly
+   language other than English, **Preferred versions** set to *As on the deck page* keeps exactly
    those printings. With the active tab's field empty, **Load Cards** offers to start an empty
    deck built card by card with the "+" tile.
-2. Pick a **card language** (it starts on the interface language, see below), optionally some
-   **preferred sets**, and choose whether to
+2. Pick a **card language** (it starts on the interface language, see below), the **preferred
+   versions**, and choose whether to
    include the sideboard, the "Considering" board and the **tokens** (and emblems)
    created by the deck's cards (excluded by default — they appear in their own category at the
    end of the grid, translated like any other card, and disappear automatically when their last
@@ -57,20 +57,24 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    background — that same read is reused by **Load Cards**, so nothing is fetched twice. Until then
    (and with nothing entered) only **Tokens** is offered, which is always available since tokens are
    not a board of the deck but are created by its own cards.
-   For Archidekt and CubeCobra decks and for pasted Moxfield / Arena exports (all of which give the
-   printing of each card), a **Preferred version**
-   dropdown chooses between keeping the exact printings from the deck page (same artworks, more
-   text-overlay translations) or swapping to printings in the chosen language when the deck page's
-   one was never printed in it (default).
-   **Preferred sets** set the printings in bulk: add sets by name or code (with suggestions from
-   Scryfall's set list), in priority order. Each card then takes its printing from the first of
-   those sets that printed it — in the card language when that set has it, else in English with
-   the translation overlay — before the deck page's own printing; cards none of them printed keep
-   the usual choice. The list is remembered in the browser, and also applies to cards added later
-   with the "+" tile.
-   The **Translator** and **Preferred version** dropdowns only appear when the card language is not
-   English: with English cards there is nothing to translate and the deck page's own printings
-   (hence its artworks) are used as they are.
+   **Preferred versions** picks the printings in bulk (the choice is remembered in the browser):
+   - *Default*: the most classic-looking printing in the card language, or, for a deck that gives
+     each card's printing, that printing when it exists in the card language, else a printing in
+     that language, else the deck's printing in English with the translation overlay;
+   - *As on the deck page* (Archidekt, CubeCobra, precons, pasted Moxfield / Arena exports, with a
+     card language other than English): exactly the deck page's printings, translated by overlay
+     when they were never printed in the card language (same artworks, more overlays);
+   - *Old frame / retro frame* (1993 and 1997 frames, original cards and retro reprints), *Full
+     art* (full-art or borderless), *Alternate art* (an illustration other than the one most of
+     the card's printings use), *First printing*, *Most recent printing* (released ones only);
+   - *Specific sets…*: a field to add sets by name or code (suggestions from Scryfall's set list),
+     in priority order; each card takes its printing from the first of them that printed it.
+   With these last choices, a card takes such a printing when it has one — in the card language
+   when it exists there, else in English with the translation overlay — before the deck page's
+   own printing; cards with none keep the default choice. Tokens only follow *Specific sets* (the
+   token translation overlay is calibrated on the modern token frame). Cards added later with the
+   "+" tile follow the choice too, unless picked from a thumbnail.
+   The **Translator** dropdown only appears when the card language is not English.
 3. Click **Load Cards** — card images are fetched from [Scryfall](https://scryfall.com) in the chosen language.
    A **+** tile at the end of the grid lets you add extra cards by name (with autocompletion),
    typed in English or in the card language: suggestions mix both (localized names show their

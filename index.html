@@ -102,25 +102,31 @@
             <option value="mymemory" data-i18n="opt.mymemory" data-stars="★★☆|★☆☆">MyMemory</option>
           </select>
         </div>
-        <div id="version-wrap" class="hidden">
-          <label for="preferred-version" data-i18n="ctrl.version">Preferred version</label>
+        <div id="version-wrap">
+          <label for="preferred-version" data-i18n="ctrl.version">Preferred versions</label>
           <select id="preferred-version">
-            <option value="source" data-i18n="opt.version.source">As on the deck page (same artworks, more
-              translated cards)</option>
-            <option value="language" selected data-i18n="opt.version.language">Chosen language (more alternate artworks,
-              fewer translated cards)</option>
+            <option value="language" data-i18n="opt.version.language">Default (in the card language when possible)</option>
+            <option value="source" data-i18n="opt.version.source">As on the deck page (same artworks, more translated cards)</option>
+            <option value="oldframe" data-i18n="opt.version.oldframe">Old frame / retro frame</option>
+            <option value="fullart" data-i18n="opt.version.fullart">Full art (or borderless)</option>
+            <option value="altart" data-i18n="opt.version.altart">Alternate art</option>
+            <option value="first" data-i18n="opt.version.first">First printing</option>
+            <option value="recent" data-i18n="opt.version.recent">Most recent printing</option>
+            <option value="sets" data-i18n="opt.version.sets">Specific sets…</option>
           </select>
         </div>
       </div>
-      <div class="control-row">
-        <label for="prefset-input" data-i18n="ctrl.prefsets">Preferred sets</label>
-        <div class="prefset-box">
-          <span id="prefset-chips" class="prefset-chips"></span>
-          <input id="prefset-input" list="prefset-list" autocomplete="off"
-            data-i18n-placeholder="ctrl.prefsets.placeholder" placeholder="Add a set (name or code)…">
-          <datalist id="prefset-list"></datalist>
+      <div id="version-extra" class="control-row hidden">
+        <div id="prefset-wrap" class="hidden">
+          <label for="prefset-input" data-i18n="ctrl.prefsets">Sets, in order of priority</label>
+          <div class="prefset-box">
+            <span id="prefset-chips" class="prefset-chips"></span>
+            <input id="prefset-input" list="prefset-list" autocomplete="off"
+              data-i18n-placeholder="ctrl.prefsets.placeholder" placeholder="Add a set (name or code)…">
+            <datalist id="prefset-list"></datalist>
+          </div>
         </div>
-        <p class="field-hint" data-i18n="ctrl.prefsets.hint">{en("ctrl.prefsets.hint")}</p>
+        <p class="field-hint" data-i18n="ctrl.prefsets.hint">Each card that has such a printing takes it, in the card language when it exists (otherwise in English, translated). Other cards keep the default choice.</p>
       </div>
       <div class="control-row inline">
         <div id="tokens-wrap">
