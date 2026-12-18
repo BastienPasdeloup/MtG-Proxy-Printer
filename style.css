@@ -161,8 +161,25 @@ main > :last-child {
   background: var(--panel);
   border: 2px solid var(--accent);
   border-radius: 12px;
-  padding: 1.1rem 1.4rem 1.3rem;
+  padding: 1.2rem 1.4rem;
   margin-bottom: 1.5rem;
+}
+
+/* Buttons sit at the bottom of their box, centered; the box ends with
+   them (the status line below the load button only takes room when shown) */
+#load-row {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 0;
+}
+
+#retry-btn {
+  display: block;
+  margin: 0.8rem auto 0;
+}
+
+.legend ul:last-child > li:last-child {
+  margin-bottom: 0;
 }
 
 #controls-title,
@@ -1004,35 +1021,30 @@ button.primary.big {
 
 /* Print settings box, under the card grid: options stacked on the left,
    the Generate button on the right (below them on narrow screens) */
-/* Heading and options on the left; the Generate button on the right,
-   centered on the whole box (heading included) */
+/* Heading, options, then the Generate button at the bottom, centered */
 .print-panel {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
   background: var(--panel);
   border: 2px solid var(--accent);
   border-radius: 12px;
-  padding: 1.1rem 1.4rem 1.3rem;
+  padding: 1.2rem 1.4rem;
   margin: 2rem 0;
 }
 
-.print-panel h3 {
-  grid-column: 1;
-}
 
 .print-panel h3::before {
   content: "🖨️ ";
 }
 
 .print-body {
-  display: contents;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
 }
 
 /* Two columns: labels, then their dropdowns; checkboxes and the hint span both */
 .print-options {
-  grid-column: 1;
   display: grid;
+  justify-content: start; /* labels, then menus right beside them */
   grid-template-columns: auto minmax(0, max-content);
   align-items: center;
   gap: 0.6rem 0.9rem;
@@ -1085,17 +1097,10 @@ label.check input {
 /* The button gets the whole room right of the options and sits centered in
    it; equal side margins keep it clear of them without shifting the center */
 .print-body #generate-btn {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  justify-self: center;
   align-self: center;
-  margin-inline: 1rem;
 }
 
 @media (max-width: 640px) {
-  .print-panel {
-    grid-template-columns: minmax(0, 1fr);
-  }
 
   .print-options {
     grid-template-columns: auto minmax(0, 1fr);
@@ -1106,10 +1111,7 @@ label.check input {
   }
 
   .print-body #generate-btn {
-    grid-column: 1;
-    grid-row: auto;
-    justify-self: stretch;
-    margin: 1.2rem 0 0;
+    align-self: stretch;
   }
 }
 
@@ -1148,9 +1150,6 @@ label.check input {
   margin-top: 0.9rem;
 }
 
-#retry-btn {
-  margin-top: 0.8rem;
-}
 
 dialog {
   background: var(--panel);
