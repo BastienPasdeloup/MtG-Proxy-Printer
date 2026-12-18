@@ -5,8 +5,9 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
 
 ## Usage
 
-1. Pick the **decklist source** tab: **Archidekt**, **CubeCobra**, **Moxfield**, **MTGTop8** or
-   **Manual entry**. Only the active tab is read, and the tab is remembered in the browser.
+1. Pick the **decklist source** tab: **Archidekt**, **CubeCobra**, **Moxfield**, **MTGTop8**,
+   **Precons** or **Manual entry**. Only the active tab is read, and the tab is remembered in the
+   browser. Every tab shows its explanation the same way, as plain text above its field.
    - **Archidekt** (`archidekt.com/decks/…`), **CubeCobra** and **MTGTop8**
      (`mtgtop8.com/event?e=…&d=…`) take the deck's URL. Pasting a URL from another site switches to
      its tab. A CubeCobra address may be either a drafted deck (`cubecobra.com/cube/deck/…`) or a
@@ -19,6 +20,15 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
      2. **Copy for Moxfield** — the only one of its formats that keeps each card's set and collector
         number (`1 Sol Ring (SLD) 2560 *F*`; *Copy for Arena / MTGO / Plain Text* only copy names);
      3. paste the list and **Load Cards**.
+   - **Precons** lists the official preconstructed decks from [MTGJSON](https://mtgjson.com)
+     (Commander decks by default; a type filter offers the others — theme decks, duel decks,
+     Jumpstart, Secret Lair drops…, digital-only products left out), searched by deck name, set
+     code or set name. A precon loads with each card's exact original printing (commander and
+     sideboard included) and turns **Tokens** to *Include*: the tokens MTGJSON lists for the deck
+     (recent decks only) come with their own printing, the others are found like any deck's
+     tokens and taken from the deck's token set (`T` + its code, e.g. `TC13`) when Scryfall has it
+     there. With a card language other than English, its cards come in that language whenever
+     that printing was printed in it (older precons often were), or else per **Preferred version**.
    - **Manual entry** takes a plain-text decklist, one card per line with its quantity; a blank
      line or a `Sideboard` line starts the sideboard.
 
@@ -29,7 +39,8 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    language other than English, **Preferred version** set to *As on the deck page* keeps exactly
    those printings. With the active tab's field empty, **Load Cards** offers to start an empty
    deck built card by card with the "+" tile.
-2. Pick a **card language** (it starts on the interface language, see below), and choose whether to
+2. Pick a **card language** (it starts on the interface language, see below), optionally some
+   **preferred sets**, and choose whether to
    include the sideboard, the "Considering" board and the **tokens** (and emblems)
    created by the deck's cards (excluded by default — they appear in their own category at the
    end of the grid, translated like any other card, and disappear automatically when their last
@@ -51,6 +62,12 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    dropdown chooses between keeping the exact printings from the deck page (same artworks, more
    text-overlay translations) or swapping to printings in the chosen language when the deck page's
    one was never printed in it (default).
+   **Preferred sets** set the printings in bulk: add sets by name or code (with suggestions from
+   Scryfall's set list), in priority order. Each card then takes its printing from the first of
+   those sets that printed it — in the card language when that set has it, else in English with
+   the translation overlay — before the deck page's own printing; cards none of them printed keep
+   the usual choice. The list is remembered in the browser, and also applies to cards added later
+   with the "+" tile.
    The **Translator** and **Preferred version** dropdowns only appear when the card language is not
    English: with English cards there is nothing to translate and the deck page's own printings
    (hence its artworks) are used as they are.

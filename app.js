@@ -150,6 +150,77 @@ function parseDeckText(text) {
   return { title: t("deck.pasted"), entries, sortByType: entries.some((e) => e.print) };
 }
 
+// Preconstructed decks come from MTGJSON (CORS-enabled): DeckList.json lists
+// them, and each deck file gives every card with its set and collector
+// number. Digital-only products (MTGO, Arena, Shandalar) are left out.
+const MTGJSON = "https://mtgjson.com/api/v5";
+const DIGITAL_DECK_TYPES = /MTGO|Arena|Shandalar/i;
+
+let preconListPromise = null;
+function preconDecks() {
+  preconListPromise ||= fetchRetry(`${MTGJSON}/DeckList.json`)
+    .then((resp) => {
+      if (!resp.ok) throw new Error(`MTGJSON HTTP ${resp.status}`);
+      return resp.json();
+    })
+    .then((json) => json.data.filter((d) => !DIGITAL_DECK_TYPES.test(d.type))
+      .sort((a, b) => b.releaseDate.localeCompare(a.releaseDate)));
+  preconListPromise.catch(() => { preconListPromise = null; }); // retry next time
+  return preconListPromise;
+}
+
+// Scryfall's set list: set names for the precon search and the preferred
+// sets picker
+let setListPromise = null;
+function scryfallSets() {
+  setListPromise ||= fetchRetry(`${SCRYFALL}/sets`)
+    .then((resp) => {
+      if (!resp.ok) throw new Error(`Scryfall HTTP ${resp.status}`);
+      return resp.json();
+    })
+    .then((json) => json.data);
+  setListPromise.catch(() => { setListPromise = null; });
+  return setListPromise;
+}
+
+// The deck's cards keep their exact printing. MTGJSON lists the tokens of
+// recent decks only: those come with their own printing; the others are
+// found like any deck's tokens, looked up first in the deck's token set
+// ("T" + its code on Scryfall) through `sets`.
+async function loadPrecon(fileName) {
+  const resp = await fetchRetry(`${MTGJSON}/decks/${encodeURIComponent(fileName)}.json`);
+  if (!resp.ok) throw new Error(`MTGJSON HTTP ${resp.status}`);
+  const deck = (await resp.json()).data;
+  const entries = [];
+  const addBoard = (list, section) => {
+    for (const c of list || []) {
+      entries.push({ name: c.name, qty: c.count || 1, section,
+        print: { set: c.setCode.toLowerCase(), cn: String(c.number) } });
+    }
+  };
+  addBoard(deck.commander, "commander");
+  addBoard(deck.mainBoard, "mainboard");
+  addBoard(deck.sideBoard, "sideboard");
+
+  const tokenIds = [...new Set((deck.tokens || [])
+    .map((tk) => tk.identifiers?.scryfallId).filter(Boolean))];
+  if (tokenIds.length) {
+    const tr = await fetchRetry(`${SCRYFALL}/cards/collection`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identifiers: tokenIds.map((id) => ({ id })) }),
+    });
+    if (tr.ok) {
+      for (const card of (await tr.json()).data || []) {
+        entries.push({ name: card.name, qty: 1, section: "tokens", card, manual: true,
+          print: { set: card.set, cn: card.collector_number } });
+      }
+    }
+  }
+  const code = deck.code.toLowerCase();
+  return { title: deck.name, entries, sortByType: true, sets: [code, `t${code}`] };
+}
+
 // Archidekt exposes the whole deck as JSON (no CORS headers for us, so it
 // goes through the proxies). Boards are expressed as card
 // "categories": the deck lists them with an `includedInDeck` flag, the
@@ -298,8 +369,8 @@ async function loadMtgTop8(url) {
 // Identity of what is currently typed in: the deck behind it is fetched once
 // and shared between the board-filter preview and "Load Cards".
 const deckSourceKey = () => {
-  const { url, pasted } = deckInputs();
-  return `${deckSource}\u0000${url}\u0000${pasted}`;
+  const { url, pasted, precon } = deckInputs();
+  return `${deckSource}\u0000${url}\u0000${pasted}\u0000${precon}`;
 };
 
 let deckCache = null; // { key, promise }
@@ -319,7 +390,11 @@ function loadDecklist() {
 }
 
 async function fetchDecklist() {
-  const { url, pasted } = deckInputs();
+  const { url, pasted, precon } = deckInputs();
+  if (deckSource === "precon") {
+    if (!precon) throw new Error(t("err.precon"));
+    return loadPrecon(precon);
+  }
   if (url) {
     if (/archidekt\.com/i.test(url)) return loadArchidekt(url);
     if (/mtgtop8\.com/i.test(url)) return loadMtgTop8(url);
@@ -1940,7 +2015,8 @@ const TOKEN_LAYOUTS = new Set(["token", "double_faced_token", "emblem"]);
 const OVERLAY_LAYOUTS = new Set(["normal", "transform", "modal_dfc", "meld", "split", "adventure",
   "saga", ...TOKEN_LAYOUTS]);
 
-async function buildCardEntry(englishCard, lang, loc, eng, prefPrint, versionMode = "language") {
+async function buildCardEntry(englishCard, lang, loc, eng, prefPrint, versionMode = "language",
+  setPrefs = {}) {
   const langPrints = lang === "en" ? [] : (loc?.prints || []);
   const engPrints = eng?.prints?.length ? eng.prints : [englishCard];
 
@@ -1949,16 +2025,29 @@ async function buildCardEntry(englishCard, lang, loc, eng, prefPrint, versionMod
   const prints = [...langPrints, ...engPrints]
     .sort((a, b) => (a.released_at || "").localeCompare(b.released_at || ""));
 
-  // Default print selection. With a deck-page printing (Archidekt,
-  // CubeCobra, or a pasted Moxfield / Arena export):
+  // Default print selection. The user's preferred sets come first
+  // (setPrefs.first, in order): the card's printing in the first of them that
+  // has it, in the chosen language if there is one, else in English. Then,
+  // with a deck-page printing (Archidekt, CubeCobra, a precon, or a pasted
+  // Moxfield / Arena export):
   // - "language" mode: that printing in the chosen language, else any print
   //   in the chosen language, else that printing in English (overlay).
   // - "source" mode: that printing in the chosen language (same artwork),
   //   else that printing in English (overlay).
-  // Without a preferred printing: best print in the language, else English.
+  // Then the deck's own sets (setPrefs.last: a precon's set and token set,
+  // which its tokens are looked up in). Without any of these: best print in
+  // the language, else English.
   const bestOf = (pool) => pool.slice().sort((a, b) => printScore(a) - printScore(b))[0];
-  let best = null;
-  if (prefPrint) {
+  const inSets = (codes) => {
+    for (const code of codes || []) {
+      const hit = bestOf(prints.filter((p) => p.set === code && p.lang === lang)) ||
+        bestOf(prints.filter((p) => p.set === code && p.lang === "en"));
+      if (hit) return hit;
+    }
+    return null;
+  };
+  let best = inSets(setPrefs.first);
+  if (!best && prefPrint) {
     const match = (p, l) =>
       p.set === prefPrint.set && p.collector_number === prefPrint.cn && p.lang === l;
     best = prints.find((p) => match(p, lang));
@@ -1967,6 +2056,7 @@ async function buildCardEntry(englishCard, lang, loc, eng, prefPrint, versionMod
     }
     if (!best) best = prints.find((p) => match(p, "en"));
   }
+  if (!best) best = inSets(setPrefs.last);
   if (!best) {
     let pool = langPrints.length ? langPrints : engPrints;
     if (TOKEN_LAYOUTS.has(englishCard.layout)) {
@@ -2231,7 +2321,9 @@ function typeRank(card) {
 // Entries may carry a pre-resolved Scryfall card object in `card` (used for
 // tokens, which cannot be resolved by name — a token often shares its name
 // with a real card). Returns the entries that could not be loaded.
-async function loadEntries(entries, lang, sortByType = false) {
+// `deckSets`: sets the deck itself comes from (a precon's), tried after the
+// user's preferred sets and each card's own printing.
+async function loadEntries(entries, lang, sortByType = false, deckSets = []) {
   setStatus(t("status.resolving", { n: entries.length }), 0.02);
   const uniqueNames = [...new Set(entries.filter((e) => !e.card).map((e) => e.name))];
   const { found } = uniqueNames.length ? await resolveCards(uniqueNames) : { found: new Map() };
@@ -2261,6 +2353,7 @@ async function loadEntries(entries, lang, sortByType = false) {
   const englishMap = await findLocalizedBatch(oracleIds, "en");
 
   const versionMode = $("preferred-version").value || "language";
+  const setPrefs = { first: preferredSetCodes, last: deckSets };
   const total = entries.length;
   let done = 0;
   const failed = [];
@@ -2273,9 +2366,9 @@ async function loadEntries(entries, lang, sortByType = false) {
     try {
       const built = await buildCardEntry(englishCard, lang,
         localizedMap.get(englishCard.oracle_id), englishMap.get(englishCard.oracle_id),
-        entry.print, versionMode);
+        entry.print, versionMode, setPrefs);
       cards.push({ name: entry.name, qty: entry.qty, section: entry.section,
-        helper: entry.helper, ...built });
+        helper: entry.helper, manual: entry.manual, ...built });
     } catch (e) {
       console.error(`Failed to build ${entry.name}:`, e);
       failed.push(entry);
@@ -2471,6 +2564,9 @@ async function onLoadCards() {
     deckTitle = deck.title;
 
     let entries = deck.entries;
+    if ($("include-tokens").value === "no") {
+      entries = entries.filter((e) => e.section !== "tokens"); // a precon's own tokens
+    }
     if ($("include-sideboard").value === "no") {
       entries = entries.filter((e) => e.section !== "sideboard");
     }
@@ -2489,12 +2585,12 @@ async function onLoadCards() {
     entries = [...merged.values()];
 
     currentLang = $("language").value;
-    failedEntries = await loadEntries(entries, currentLang, !!deck.sortByType);
+    failedEntries = await loadEntries(entries, currentLang, !!deck.sortByType, deck.sets);
 
     if ($("include-tokens").value === "yes") {
       const tokenEntries = await collectTokenEntries(cards.map((c) => c.english));
       if (tokenEntries.length) {
-        failedEntries.push(...await loadEntries(tokenEntries, currentLang));
+        failedEntries.push(...await loadEntries(tokenEntries, currentLang, false, deck.sets));
       }
     }
 
@@ -3671,26 +3767,30 @@ let deckBoards = null;
 
 // Decklist sources, one tab each. A URL tab reads #deck-url, a text tab
 // #deck-text (Moxfield is a text tab: its decks cannot be fetched, see
-// PROXIES, so the tab shows how to copy its export). Only the active tab's
-// input counts.
+// PROXIES, so the tab shows how to copy its export), the precon tab its
+// list. Only the active tab's input counts. Every tab shows its text (URL
+// label, hint or steps) the same way, above its field.
 const SOURCES = {
   archidekt: { site: /archidekt\.com/i, placeholder: "https://archidekt.com/decks/123456/…" },
-  cubecobra: { site: /cubecobra\.com/i, placeholder: "https://cubecobra.com/cube/overview/…" },
+  cubecobra: { site: /cubecobra\.com/i, placeholder: "https://cubecobra.com/cube/overview/…",
+    hint: "source.hint.cubecobra" },
   moxfield: { text: true },
   mtgtop8: { site: /mtgtop8\.com/i, placeholder: "https://mtgtop8.com/event?e=…&d=…" },
-  manual: { text: true },
+  precon: { precon: true, hint: "source.hint.precon" },
+  manual: { text: true, hint: "source.hint.manual" },
 };
 let deckSource = "archidekt";
+let preconChoice = null; // MTGJSON file name of the chosen precon
 
 function deckInputs() {
-  const text = SOURCES[deckSource].text;
+  const src = SOURCES[deckSource];
   return {
-    url: text ? "" : $("deck-url").value.trim(),
-    pasted: text ? $("deck-text").value.trim() : "",
+    url: src.site ? $("deck-url").value.trim() : "",
+    pasted: src.text ? $("deck-text").value.trim() : "",
+    precon: src.precon ? preconChoice || "" : "",
   };
 }
 
-// Show the active tab's field, with its own label, placeholder and hint
 function showSource() {
   const src = SOURCES[deckSource];
   for (const tab of document.querySelectorAll(".source-tab")) {
@@ -3698,27 +3798,104 @@ function showSource() {
     tab.setAttribute("aria-selected", on);
     tab.tabIndex = on ? 0 : -1;
   }
-  $("url-wrap").classList.toggle("hidden", !!src.text);
-  $("text-wrap").classList.toggle("hidden", !src.text);
+  $("deck-url-label").classList.toggle("hidden", !src.site);
+  $("deck-url").classList.toggle("hidden", !src.site);
+  $("deck-text").classList.toggle("hidden", !src.text);
+  $("precon-wrap").classList.toggle("hidden", !src.precon);
   $("moxfield-steps").classList.toggle("hidden", deckSource !== "moxfield");
-  if (!src.text) {
+  if (src.site) {
     const site = document.querySelector(`.source-tab[data-source="${deckSource}"]`).textContent;
     $("deck-url-label").textContent = deckSource === "cubecobra" ? t("source.url.cube") : t("source.url", { site });
     $("deck-url").placeholder = src.placeholder;
   }
-  const hint = { cubecobra: "source.hint.cubecobra", manual: "source.hint.manual" }[deckSource];
-  $("source-hint").textContent = hint ? t(hint) : "";
-  $("source-hint").classList.toggle("hidden", !hint);
+  $("source-hint").textContent = src.hint ? t(src.hint) : "";
+  $("source-hint").classList.toggle("hidden", !src.hint);
+  if (src.precon) renderPrecons();
 }
 
 function selectSource(name, focus = false) {
   if (!(name in SOURCES) || name === deckSource) return;
   deckSource = name;
   try { localStorage.setItem("mtg-proxy-source", name); } catch { /* private mode */ }
+  // A precon comes with its tokens (the option stays visible and can be
+  // switched back)
+  if (name === "precon") $("include-tokens").value = "yes";
   showSource();
   updateOptionalControls();
   refreshDeckBoards();
-  if (focus) (SOURCES[name].text ? $("deck-text") : $("deck-url")).focus();
+  if (focus) {
+    const src = SOURCES[name];
+    (src.text ? $("deck-text") : src.precon ? $("precon-search") : $("deck-url")).focus();
+  }
+}
+
+// Precon list: filtered by type (Commander decks first) and by every word of
+// the search, matched against the deck name, its set code and set name.
+// Only the first matches are shown, the rest asks for a narrower search.
+const PRECON_SHOWN = 60;
+let preconTypesFilled = false;
+
+async function renderPrecons() {
+  const list = $("precon-results");
+  const note = (text) => {
+    const li = document.createElement("li");
+    li.className = "precon-note";
+    li.textContent = text;
+    return li;
+  };
+  if (!preconListPromise) list.replaceChildren(note(t("precon.loading")));
+  let decks, sets;
+  try {
+    [decks, sets] = await Promise.all([preconDecks(), scryfallSets().catch(() => [])]);
+  } catch (e) {
+    list.replaceChildren(note(t("precon.fail", { msg: e.message })));
+    return;
+  }
+  const typeSel = $("precon-type");
+  if (!preconTypesFilled) {
+    preconTypesFilled = true;
+    const counts = new Map();
+    for (const d of decks) counts.set(d.type, (counts.get(d.type) || 0) + 1);
+    const types = [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a));
+    const all = new Option(t("precon.type.all"), "*");
+    all.dataset.i18n = "precon.type.all";
+    typeSel.replaceChildren(all, ...types.map((ty) => new Option(ty, ty)));
+    typeSel.value = counts.has("Commander Deck") ? "Commander Deck" : "*";
+  }
+  const setName = new Map(sets.map((st) => [st.code.toUpperCase(), st.name]));
+  const words = $("precon-search").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const type = typeSel.value;
+  const matches = decks.filter((d) => {
+    if (type !== "*" && d.type !== type) return false;
+    const hay = `${d.name} ${d.code} ${setName.get(d.code) || ""}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+  const items = matches.slice(0, PRECON_SHOWN).map((d) => {
+    const li = document.createElement("li");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "precon-item";
+    btn.setAttribute("role", "option");
+    btn.setAttribute("aria-selected", d.fileName === preconChoice);
+    const name = document.createElement("span");
+    name.textContent = d.name;
+    const meta = document.createElement("span");
+    meta.className = "precon-meta";
+    meta.textContent = [setName.get(d.code) ? `${setName.get(d.code)} (${d.code})` : d.code,
+      d.releaseDate.slice(0, 4), type === "*" ? d.type : null].filter(Boolean).join(" · ");
+    btn.append(name, meta);
+    btn.addEventListener("click", () => {
+      preconChoice = d.fileName;
+      for (const b of list.querySelectorAll(".precon-item")) b.setAttribute("aria-selected", b === btn);
+      updateOptionalControls();
+      refreshDeckBoards();
+    });
+    li.append(btn);
+    return li;
+  });
+  if (!matches.length) items.push(note(t("precon.none")));
+  else if (matches.length > PRECON_SHOWN) items.push(note(t("precon.more", { n: matches.length - PRECON_SHOWN })));
+  list.replaceChildren(...items);
 }
 
 // Which of the optional controls are relevant right now:
@@ -3726,15 +3903,16 @@ function selectSource(name, focus = false) {
 //   not kept in English (in English the deck page's own printing is used, so
 //   there is no version to prefer and nothing to translate),
 // - the version preference needs a source that gives the printing of each
-//   card (Archidekt, CubeCobra, or a pasted Moxfield / Arena export),
+//   card (Archidekt, CubeCobra, a precon, or a pasted Moxfield / Arena
+//   export),
 // - the sideboard and "Considering" filters are only offered once the deck
 //   entered is known to have that board, so with nothing (or nothing
 //   readable) entered only the tokens filter is left.
 // The tokens filter is always shown: tokens are not a board, they are created
 // by the deck's own cards and only known once every card is resolved.
 function updateOptionalControls() {
-  const { url, pasted } = deckInputs();
-  const rich = /archidekt\.com|cubecobra\.com/i.test(url) ||
+  const { url, pasted, precon } = deckInputs();
+  const rich = /archidekt\.com|cubecobra\.com/i.test(url) || !!precon ||
     /[([][A-Z0-9]{2,6}[)\]]\s*\S/i.test(pasted);
   const translating = $("language").value !== "en";
   $("translator-wrap").classList.toggle("hidden", !translating);
@@ -3754,8 +3932,8 @@ let boardsToken = 0;
 function refreshDeckBoards() {
   clearTimeout(boardsTimer);
   const token = ++boardsToken;
-  const { url, pasted } = deckInputs();
-  if ((url && !DECK_URL_READY.test(url)) || (!url && !pasted)) {
+  const { url, pasted, precon } = deckInputs();
+  if ((url && !DECK_URL_READY.test(url)) || (!url && !pasted && !precon)) {
     deckBoards = null; // nothing usable to look at yet
     updateOptionalControls();
     return;
@@ -3792,6 +3970,74 @@ $("deck-url").addEventListener("input", () => {
   refreshDeckBoards();
 });
 $("deck-text").addEventListener("input", () => { updateOptionalControls(); refreshDeckBoards(); });
+$("precon-search").addEventListener("input", renderPrecons);
+$("precon-type").addEventListener("change", renderPrecons);
+
+// Preferred sets: Scryfall set codes in priority order (see buildCardEntry),
+// picked by name or code and remembered in the browser.
+let preferredSetCodes = [];
+try {
+  const stored = JSON.parse(localStorage.getItem("mtg-proxy-pref-sets") || "[]");
+  if (Array.isArray(stored)) preferredSetCodes = stored.filter((c) => typeof c === "string");
+} catch { /* private mode or bad value */ }
+let setsByCode = new Map(); // code -> name, once Scryfall's list is in
+
+function savePreferredSets() {
+  try { localStorage.setItem("mtg-proxy-pref-sets", JSON.stringify(preferredSetCodes)); } catch { /* private mode */ }
+}
+
+function renderPreferredSets() {
+  $("prefset-chips").replaceChildren(...preferredSetCodes.map((code) => {
+    const chip = document.createElement("span");
+    chip.className = "prefset-chip";
+    chip.title = setsByCode.get(code) || "";
+    const label = document.createElement("span");
+    label.textContent = code.toUpperCase();
+    const del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "✕";
+    del.setAttribute("aria-label", t("prefsets.remove", { set: setsByCode.get(code) || code.toUpperCase() }));
+    del.addEventListener("click", () => {
+      preferredSetCodes = preferredSetCodes.filter((c) => c !== code);
+      savePreferredSets();
+      renderPreferredSets();
+    });
+    chip.append(label, del);
+    return chip;
+  }));
+}
+
+// Suggestions: every paper set, newest first, as "Name (CODE)"
+async function fillSetSuggestions() {
+  if (setsByCode.size) return;
+  try {
+    const sets = await scryfallSets();
+    setsByCode = new Map(sets.map((st) => [st.code, st.name]));
+    $("prefset-list").replaceChildren(...sets.filter((st) => !st.digital)
+      .map((st) => new Option(`${st.name} (${st.code.toUpperCase()})`)));
+    renderPreferredSets(); // chip tooltips get the set names
+  } catch { /* no suggestions: codes can still be typed */ }
+}
+
+// A suggestion picked ("Name (CODE)") or a bare code typed and confirmed
+function addPreferredSet(final) {
+  const input = $("prefset-input");
+  const value = input.value.trim();
+  const code = (value.match(/\(([a-z0-9]{2,6})\)$/i)?.[1] ||
+    (final && setsByCode.has(value.toLowerCase()) ? value : "")).toLowerCase();
+  if (!code || !setsByCode.has(code)) return;
+  if (!preferredSetCodes.includes(code)) preferredSetCodes.push(code);
+  input.value = "";
+  savePreferredSets();
+  renderPreferredSets();
+}
+$("prefset-input").addEventListener("focus", fillSetSuggestions);
+$("prefset-input").addEventListener("input", () => addPreferredSet(false));
+$("prefset-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); addPreferredSet(true); }
+});
+renderPreferredSets();
+if (preferredSetCodes.length) fillSetSuggestions();
 
 // Source tabs: click, or arrow keys between tabs (one tab stop for the group)
 const sourceTabs = [...document.querySelectorAll(".source-tab")];
@@ -3828,6 +4074,7 @@ syncCardLang();
 // its tiles, section labels and tooltips are created in JS.
 document.addEventListener("uilangchange", () => {
   showSource();
+  renderPreferredSets();
   syncCardLang();
   if (cards.length || emptyDeck) renderGrid();
 });
