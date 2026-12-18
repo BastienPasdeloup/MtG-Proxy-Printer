@@ -47,21 +47,28 @@
   <main>
     <section class="panel" id="controls">
       <div class="control-row">
-        <label for="deck-url"><span data-i18n="ctrl.deckurl">Decklist URL</span> <span class="hint"
-            data-i18n="ctrl.deckurl.hint">(Archidekt, MTGTop8 or CubeCobra)</span></label>
-        <input type="url" id="deck-url" placeholder="https://…">
+        <span class="field-label" id="source-label" data-i18n="source.label">Decklist source</span>
+        <div class="source-tabs" role="tablist" aria-labelledby="source-label">
+          <button type="button" class="source-tab" role="tab" data-source="archidekt" aria-controls="source-panel">Archidekt</button>
+          <button type="button" class="source-tab" role="tab" data-source="cubecobra" aria-controls="source-panel">CubeCobra</button>
+          <button type="button" class="source-tab" role="tab" data-source="moxfield" aria-controls="source-panel">Moxfield</button>
+          <button type="button" class="source-tab" role="tab" data-source="mtgtop8" aria-controls="source-panel">MTGTop8</button>
+          <button type="button" class="source-tab" role="tab" data-source="manual" aria-controls="source-panel"
+            data-i18n="source.manual">Manual entry</button>
+        </div>
+        <div id="source-panel" class="source-panel" role="tabpanel" aria-labelledby="source-label">
+          <div id="url-wrap">
+            <label for="deck-url" id="deck-url-label">Archidekt deck URL</label>
+            <input type="url" id="deck-url" placeholder="https://…">
+          </div>
+          <div id="moxfield-steps" class="moxfield-help-body hidden" data-i18n-html="moxfield.help"><p>Moxfield no longer lets other sites read its decks, so a Moxfield URL cannot be loaded here. Copy the list from Moxfield instead:</p><ol><li>On the deck's Moxfield page, click <strong>More</strong>, then <strong>Download / Export</strong>.</li><li>Click <strong>Copy for Moxfield</strong>: it is the only format that keeps the set and collector number of each card (<code>1 Sol Ring (SLD) 2560 *F*</code>). The other buttons only copy the names.</li><li>Paste the list in the box below and click <strong>Load Cards</strong>.</li></ol><p>The sideboard and double-faced cards are recognized, foil and etched markers are ignored. With a card language other than English, set <strong>Preferred version</strong> to <em>As on the deck page</em> to keep exactly these printings.</p></div>
+          <div id="text-wrap" class="hidden">
+            <textarea id="deck-text" rows="8" aria-labelledby="source-label"
+              placeholder="4 Lightning Bolt&#10;2 Counterspell&#10;&#10;Sideboard&#10;2 Duress"></textarea>
+          </div>
+          <p id="source-hint" class="source-hint hidden"></p>
+        </div>
       </div>
-
-      <details id="moxfield-help" class="moxfield-help">
-        <summary data-i18n="moxfield.title">Moxfield special case</summary>
-        <div class="moxfield-help-body" data-i18n-html="moxfield.help"><p>Moxfield no longer lets other sites read its decks, so a Moxfield URL cannot be loaded here. Copy the list from Moxfield instead:</p><ol><li>On the deck's Moxfield page, click <strong>More</strong>, then <strong>Download / Export</strong>.</li><li>Click <strong>Copy for Moxfield</strong>: it is the only format that keeps the set and collector number of each card (<code>1 Sol Ring (SLD) 2560 *F*</code>). The other buttons only copy the names.</li><li>Paste the list in the manual paste box below and click <strong>Load Cards</strong>.</li></ol><p>The sideboard and double-faced cards are recognized, foil and etched markers are ignored. With a card language other than English, set <strong>Preferred version</strong> to <em>As on the deck page</em> to keep exactly these printings.</p></div>
-      </details>
-
-      <details id="paste-fallback">
-        <summary data-i18n="ctrl.paste">…and/or paste a decklist manually (e.g. a Moxfield export)</summary>
-        <textarea id="deck-text" rows="8"
-          placeholder="4 Lightning Bolt&#10;2 Counterspell&#10;&#10;Sideboard&#10;2 Duress"></textarea>
-      </details>
 
       <div class="control-row inline">
         <div>

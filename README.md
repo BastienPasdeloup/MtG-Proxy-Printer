@@ -5,26 +5,30 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
 
 ## Usage
 
-1. Paste an **Archidekt** (`archidekt.com/decks/…`), **MTGTop8** (`mtgtop8.com/event?e=…&d=…`) or
-   **CubeCobra** URL and/or paste a plain-text decklist (both load together when both are given). With no input at all,
-   **Load Cards** offers to start an empty deck built card by card with the "+" tile.
-   **Moxfield** decks cannot be read from their URL any more: Moxfield refuses requests coming
-   through the CORS proxies (it asks for an API key) and allows no cross-origin request. The
-   **Moxfield special case** section, between the URL field and the paste box, gives the steps
-   instead (a Moxfield URL opens it):
-   1. on the deck's Moxfield page, **More** → **Download / Export**;
-   2. **Copy for Moxfield** — the only one of its formats that keeps each card's set and collector
-      number (`1 Sol Ring (SLD) 2560 *F*`; *Copy for Arena / MTGO / Plain Text* only copy names);
-   3. paste the list in the paste box and **Load Cards**.
+1. Pick the **decklist source** tab: **Archidekt**, **CubeCobra**, **Moxfield**, **MTGTop8** or
+   **Manual entry**. Only the active tab is read, and the tab is remembered in the browser.
+   - **Archidekt** (`archidekt.com/decks/…`), **CubeCobra** and **MTGTop8**
+     (`mtgtop8.com/event?e=…&d=…`) take the deck's URL. Pasting a URL from another site switches to
+     its tab. A CubeCobra address may be either a drafted deck (`cubecobra.com/cube/deck/…`) or a
+     whole cube (`cubecobra.com/cube/overview/…`, `/cube/list/…`, …). A deck belongs to a draft with
+     one seat per drafter: the first seat is loaded, and `?seat=N` appended to the URL picks another one.
+   - **Moxfield** decks cannot be read from their URL any more: Moxfield refuses requests coming
+     through the CORS proxies (it asks for an API key) and allows no cross-origin request. Its tab
+     (which a pasted Moxfield URL opens) gives the steps above a paste box:
+     1. on the deck's Moxfield page, **More** → **Download / Export**;
+     2. **Copy for Moxfield** — the only one of its formats that keeps each card's set and collector
+        number (`1 Sol Ring (SLD) 2560 *F*`; *Copy for Arena / MTGO / Plain Text* only copy names);
+     3. paste the list and **Load Cards**.
+   - **Manual entry** takes a plain-text decklist, one card per line with its quantity; a blank
+     line or a `Sideboard` line starts the sideboard.
 
-   Such a list keeps each card's printing, like a deck page, and is grouped by card type like one.
-   Foil / etched markers (`*F*`, `*E*`) are ignored, Moxfield's "Front / Back" double-faced names
-   are read as `Front // Back`, and `SIDEBOARD:` / `MAYBEBOARD:` headers fill the sideboard and
-   "Considering" boards. With a card language other than English, **Preferred version** set to
-   *As on the deck page* keeps exactly those printings.
-   A CubeCobra address may be either a drafted deck (`cubecobra.com/cube/deck/…`) or a whole cube
-   (`cubecobra.com/cube/overview/…`, `/cube/list/…`, …). A deck belongs to a draft with one seat per
-   drafter: the first seat is loaded, and `?seat=N` appended to the URL picks another one.
+   A pasted list with printings (Moxfield's or Arena's format) keeps each card's printing, like a
+   deck page, and is grouped by card type like one. Foil / etched markers (`*F*`, `*E*`) are
+   ignored, Moxfield's "Front / Back" double-faced names are read as `Front // Back`, and
+   `SIDEBOARD:` / `MAYBEBOARD:` headers fill the sideboard and "Considering" boards. With a card
+   language other than English, **Preferred version** set to *As on the deck page* keeps exactly
+   those printings. With the active tab's field empty, **Load Cards** offers to start an empty
+   deck built card by card with the "+" tile.
 2. Pick a **card language** (it starts on the interface language, see below), and choose whether to
    include the sideboard, the "Considering" board and the **tokens** (and emblems)
    created by the deck's cards (excluded by default — they appear in their own category at the
@@ -149,8 +153,8 @@ image (black/white borders and full-art edges are left alone).
 - Scryfall's API is called directly from the browser (CORS-enabled), and so is CubeCobra's public
   cube API (`/cube/api/cubeJSON/…`). Archidekt, MTGTop8 and CubeCobra's deck exports do not allow
   cross-origin requests, so those decklists are fetched through public CORS proxies (corsproxy.io,
-  r.jina.ai, allorigins.win, codetabs.com — tried in order). If all proxies are down, use the manual
-  paste fallback. Moxfield is never fetched: its API answers requests from hosting networks, such as
+  r.jina.ai, allorigins.win, codetabs.com — tried in order). If all proxies are down, use the
+  **Manual entry** tab. Moxfield is never fetched: its API answers requests from hosting networks, such as
   these proxies, with a 403 asking for an API key.
 
 ## Legal

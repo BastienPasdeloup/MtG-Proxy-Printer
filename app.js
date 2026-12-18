@@ -297,13 +297,15 @@ async function loadMtgTop8(url) {
 
 // Identity of what is currently typed in: the deck behind it is fetched once
 // and shared between the board-filter preview and "Load Cards".
-const deckSourceKey = () =>
-  `${$("deck-url").value.trim()}\u0000${$("deck-text").value.trim()}`;
+const deckSourceKey = () => {
+  const { url, pasted } = deckInputs();
+  return `${deckSource}\u0000${url}\u0000${pasted}`;
+};
 
 let deckCache = null; // { key, promise }
 
-// Returns the combined deck (URL and/or pasted list — both load when both
-// are given), or null when neither input is filled. Repeated calls for the
+// Returns the deck behind the active source tab, or null when its input is
+// empty. Repeated calls for the
 // same inputs share a single fetch; a failed one is not remembered.
 function loadDecklist() {
   const key = deckSourceKey();
@@ -317,33 +319,19 @@ function loadDecklist() {
 }
 
 async function fetchDecklist() {
-  const url = $("deck-url").value.trim();
-  const pasted = $("deck-text").value.trim();
-
-  let deck = null;
-  if (/moxfield\.com/i.test(url)) {
-    // Moxfield cannot be read from here (see PROXIES): point to its export,
-    // and once a list is pasted, use it alone
-    if (!pasted) {
-      $("moxfield-help").open = true;
-      $("paste-fallback").open = true;
-      throw new Error(t("err.moxfield"));
-    }
-  } else if (url) {
-    if (/archidekt\.com/i.test(url)) deck = await loadArchidekt(url);
-    else if (/mtgtop8\.com/i.test(url)) deck = await loadMtgTop8(url);
-    else if (/cubecobra\.com/i.test(url)) deck = await loadCubeCobra(url);
-    else throw new Error(t("err.url"));
+  const { url, pasted } = deckInputs();
+  if (url) {
+    if (/archidekt\.com/i.test(url)) return loadArchidekt(url);
+    if (/mtgtop8\.com/i.test(url)) return loadMtgTop8(url);
+    if (/cubecobra\.com/i.test(url)) return loadCubeCobra(url);
+    throw new Error(t("err.url"));
   }
   if (pasted) {
     const parsed = parseDeckText(pasted);
-    if (parsed.entries.length === 0 && !deck) {
-      throw new Error(t("err.parse"));
-    }
-    if (deck) deck.entries = deck.entries.concat(parsed.entries);
-    else deck = parsed;
+    if (parsed.entries.length === 0) throw new Error(t("err.parse"));
+    return parsed;
   }
-  return deck;
+  return null;
 }
 
 /* ------------------------------------------------------------
@@ -3681,6 +3669,58 @@ $("deck-url").addEventListener("keydown", (e) => {
 // unknown (nothing entered, still loading, or the source could not be read).
 let deckBoards = null;
 
+// Decklist sources, one tab each. A URL tab reads #deck-url, a text tab
+// #deck-text (Moxfield is a text tab: its decks cannot be fetched, see
+// PROXIES, so the tab shows how to copy its export). Only the active tab's
+// input counts.
+const SOURCES = {
+  archidekt: { site: /archidekt\.com/i, placeholder: "https://archidekt.com/decks/123456/…" },
+  cubecobra: { site: /cubecobra\.com/i, placeholder: "https://cubecobra.com/cube/overview/…" },
+  moxfield: { text: true },
+  mtgtop8: { site: /mtgtop8\.com/i, placeholder: "https://mtgtop8.com/event?e=…&d=…" },
+  manual: { text: true },
+};
+let deckSource = "archidekt";
+
+function deckInputs() {
+  const text = SOURCES[deckSource].text;
+  return {
+    url: text ? "" : $("deck-url").value.trim(),
+    pasted: text ? $("deck-text").value.trim() : "",
+  };
+}
+
+// Show the active tab's field, with its own label, placeholder and hint
+function showSource() {
+  const src = SOURCES[deckSource];
+  for (const tab of document.querySelectorAll(".source-tab")) {
+    const on = tab.dataset.source === deckSource;
+    tab.setAttribute("aria-selected", on);
+    tab.tabIndex = on ? 0 : -1;
+  }
+  $("url-wrap").classList.toggle("hidden", !!src.text);
+  $("text-wrap").classList.toggle("hidden", !src.text);
+  $("moxfield-steps").classList.toggle("hidden", deckSource !== "moxfield");
+  if (!src.text) {
+    const site = document.querySelector(`.source-tab[data-source="${deckSource}"]`).textContent;
+    $("deck-url-label").textContent = deckSource === "cubecobra" ? t("source.url.cube") : t("source.url", { site });
+    $("deck-url").placeholder = src.placeholder;
+  }
+  const hint = { cubecobra: "source.hint.cubecobra", manual: "source.hint.manual" }[deckSource];
+  $("source-hint").textContent = hint ? t(hint) : "";
+  $("source-hint").classList.toggle("hidden", !hint);
+}
+
+function selectSource(name, focus = false) {
+  if (!(name in SOURCES) || name === deckSource) return;
+  deckSource = name;
+  try { localStorage.setItem("mtg-proxy-source", name); } catch { /* private mode */ }
+  showSource();
+  updateOptionalControls();
+  refreshDeckBoards();
+  if (focus) (SOURCES[name].text ? $("deck-text") : $("deck-url")).focus();
+}
+
 // Which of the optional controls are relevant right now:
 // - the translator and the version preference only matter when the cards are
 //   not kept in English (in English the deck page's own printing is used, so
@@ -3693,8 +3733,9 @@ let deckBoards = null;
 // The tokens filter is always shown: tokens are not a board, they are created
 // by the deck's own cards and only known once every card is resolved.
 function updateOptionalControls() {
-  const rich = /archidekt\.com|cubecobra\.com/i.test($("deck-url").value) ||
-    /[([][A-Z0-9]{2,6}[)\]]\s*\S/i.test($("deck-text").value);
+  const { url, pasted } = deckInputs();
+  const rich = /archidekt\.com|cubecobra\.com/i.test(url) ||
+    /[([][A-Z0-9]{2,6}[)\]]\s*\S/i.test(pasted);
   const translating = $("language").value !== "en";
   $("translator-wrap").classList.toggle("hidden", !translating);
   $("version-wrap").classList.toggle("hidden", !(rich && translating));
@@ -3713,9 +3754,7 @@ let boardsToken = 0;
 function refreshDeckBoards() {
   clearTimeout(boardsTimer);
   const token = ++boardsToken;
-  let url = $("deck-url").value.trim();
-  if (/moxfield\.com/i.test(url)) url = ""; // never read: only the pasted list counts
-  const pasted = $("deck-text").value.trim();
+  const { url, pasted } = deckInputs();
   if ((url && !DECK_URL_READY.test(url)) || (!url && !pasted)) {
     deckBoards = null; // nothing usable to look at yet
     updateOptionalControls();
@@ -3738,11 +3777,40 @@ function refreshDeckBoards() {
   }, 600);
 }
 
-$("deck-url").addEventListener("input", () => { updateOptionalControls(); refreshDeckBoards(); });
-$("deck-text").addEventListener("input", refreshDeckBoards);
-$("moxfield-help").addEventListener("toggle", () => {
-  if ($("moxfield-help").open) $("paste-fallback").open = true;
+// A URL from another site switches to its tab; a Moxfield one opens the
+// Moxfield tab, whose steps replace it
+$("deck-url").addEventListener("input", () => {
+  const url = $("deck-url").value;
+  if (/moxfield\.com/i.test(url)) {
+    $("deck-url").value = "";
+    selectSource("moxfield", true);
+    return;
+  }
+  const site = Object.keys(SOURCES).find((k) => SOURCES[k].site?.test(url));
+  if (site && site !== deckSource) selectSource(site);
+  updateOptionalControls();
+  refreshDeckBoards();
 });
+$("deck-text").addEventListener("input", () => { updateOptionalControls(); refreshDeckBoards(); });
+
+// Source tabs: click, or arrow keys between tabs (one tab stop for the group)
+const sourceTabs = [...document.querySelectorAll(".source-tab")];
+for (const tab of sourceTabs) {
+  tab.addEventListener("click", () => selectSource(tab.dataset.source, true));
+  tab.addEventListener("keydown", (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = sourceTabs[(sourceTabs.indexOf(tab) + step + sourceTabs.length) % sourceTabs.length];
+    selectSource(next.dataset.source);
+    next.focus();
+  });
+}
+try {
+  const stored = localStorage.getItem("mtg-proxy-source");
+  if (stored in SOURCES) deckSource = stored;
+} catch { /* private mode */ }
+showSource();
 $("language").addEventListener("change", updateOptionalControls);
 
 // The card language defaults to the interface language, and keeps following
@@ -3759,6 +3827,7 @@ syncCardLang();
 // i18n.js retranslates the static markup, the grid is rebuilt here because
 // its tiles, section labels and tooltips are created in JS.
 document.addEventListener("uilangchange", () => {
+  showSource();
   syncCardLang();
   if (cards.length || emptyDeck) renderGrid();
 });

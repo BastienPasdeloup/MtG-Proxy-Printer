@@ -216,9 +216,90 @@ summary {
   font-size: 0.9rem;
 }
 
-/* How to bring a Moxfield deck in, between the URL field and the paste box */
+/* Decklist source: one tab per site, plus manual entry. Only the active
+   tab's input is read. */
+.field-label {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-bottom: 0.4rem;
+}
+
+.source-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.source-tab {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px 8px 0 0;
+  border-bottom: none;
+  color: var(--muted);
+  padding: 0.45rem 0.95rem;
+  font-size: 0.9rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+
+.source-tab:hover {
+  color: var(--text);
+}
+
+.source-tab[aria-selected="true"] {
+  background: var(--bg);
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.source-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.source-panel {
+  background: var(--bg);
+  border: 1px solid var(--accent);
+  border-radius: 0 8px 8px 8px;
+  padding: 0.9rem 1rem;
+}
+
+.source-panel textarea {
+  margin-top: 0;
+}
+
+/* Narrow screens: the tabs wrap, so they become plain buttons above the panel */
+@media (max-width: 560px) {
+  .source-tabs {
+    margin-bottom: 0.5rem;
+  }
+
+  .source-tab {
+    border-radius: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .source-tab[aria-selected="true"] {
+    border-color: var(--accent);
+  }
+
+  .source-panel {
+    border-radius: 8px;
+  }
+}
+
+.source-hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 0.5rem 0 0;
+}
+
+/* How to bring a Moxfield deck in, above its paste box */
 .moxfield-help-body {
-  margin-top: 0.5rem;
+  margin-bottom: 0.8rem;
   padding: 0.7rem 1rem;
   background: var(--panel-2);
   border: 1px solid var(--border);
