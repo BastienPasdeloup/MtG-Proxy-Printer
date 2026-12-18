@@ -90,12 +90,13 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    give, else the best-looking one left.
    The **Translator** dropdown only appears when the card language is not English.
 3. Click **Load Cards** — card images are fetched from [Scryfall](https://scryfall.com) in the chosen language.
-   The deck's header then gives the number of proxies to print and of pages (with the paper
-   format): it follows the print settings below (both faces of double-faced cards or the fronts
-   only, a page of backs per page with **Card backs** ticked).
+   The **Print settings** box then gives, top right, the number of proxies to print and of pages
+   (with the paper format): it follows the print settings below (both faces of double-faced cards
+   or the fronts only, a page of backs per page with **Card backs** ticked).
    The page then splits in two: the cards take the right two thirds, and the left third holds
    the edit box, the print settings and the legend (the start page only shows the load box). That
-   column stays in view while the cards scroll when it fits in the window; on narrow screens
+   column follows the cards as they scroll: when taller than the window, it scrolls along until its
+   end shows, then stays there (the same way back up); on narrow screens
    everything goes back to one column, the cards right under the edit box.
    Once a list is loaded, the source tabs give way to **Edit the whole list**: the same options
    (card language, translator, preferred versions, and under **Also include** the tokens and,

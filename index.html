@@ -163,7 +163,11 @@
       </section>
 
       <section class="panel print-panel">
-        <h3 data-i18n="print.heading">Print settings</h3>
+        <!-- The deck's count of proxies and pages, top right -->
+        <div class="print-head">
+          <h3 data-i18n="print.heading">Print settings</h3>
+          <div class="deck-stats" id="deck-stats"></div>
+        </div>
         <div class="print-body">
           <!-- Format (paper, card size) and Options (checkboxes), side by side -->
           <div class="print-options">
@@ -228,10 +232,6 @@
     </div>
 
     <section id="deck-section" class="hidden">
-      <div class="deck-header">
-        <h2 id="deck-name"></h2>
-        <div class="deck-stats" id="deck-stats"></div>
-      </div>
       <div id="card-grid" class="card-grid"></div>
     </section>
 

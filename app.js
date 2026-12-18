@@ -2888,7 +2888,6 @@ function renderGrid() {
   }
   grid.appendChild(makeAddTile(true));
 
-  $("deck-name").textContent = deckTitle;
   updateDeckStats();
   $("deck-section").classList.toggle("hidden", cards.length === 0 && !emptyDeck);
 }
@@ -3970,13 +3969,26 @@ $("home-link").addEventListener("click", (e) => {
 $("retry-btn").addEventListener("click", onRetryFailed);
 $("generate-btn").addEventListener("click", onGeneratePdf);
 
-// The left column (loaded deck) stays in view while the cards scroll, but
-// only when it fits in the window: otherwise its bottom would be out of reach
+// The left column (loaded deck) follows the cards as they scroll. It is
+// sticky: when it fits in the window it simply stays at the top; when taller,
+// its top moves with each scroll, between 16 px from the top and its bottom
+// 16 px from the window's, so it scrolls along until its end shows and then
+// stays there — and the same way back up.
 {
   const side = $("side");
-  const fit = () => side.classList.toggle("fits", side.offsetHeight <= window.innerHeight - 32);
-  new ResizeObserver(fit).observe(side);
-  window.addEventListener("resize", fit);
+  const M = 16;
+  let top = M;
+  let lastY = window.scrollY;
+  const place = () => {
+    const y = window.scrollY;
+    const lowest = Math.min(M, window.innerHeight - side.offsetHeight - M);
+    top = Math.max(lowest, Math.min(M, top - (y - lastY)));
+    lastY = y;
+    side.style.top = `${top}px`;
+  };
+  window.addEventListener("scroll", place, { passive: true });
+  window.addEventListener("resize", place);
+  new ResizeObserver(place).observe(side);
 }
 
 // Print options, remembered in the browser (a per-viewer convenience)

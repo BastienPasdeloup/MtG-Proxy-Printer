@@ -160,17 +160,18 @@ main:not(.loaded) .legend {
 }
 
 /* Loaded deck: boxes in a column on the left (a third), cards on the right.
-   The column stays in view while the cards scroll when it fits in the
-   window (class set by app.js), else it scrolls with the page. */
+   The column follows the cards as they scroll; app.js sets its sticky top
+   so that, when taller than the window, it scrolls along until its end
+   shows, then stays there (and the same way back up). */
 main.loaded {
   max-width: 1600px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: 1.5rem;
+  gap: 2.5rem;
   align-items: start;
 }
 
-main.loaded #side.fits {
+main.loaded #side {
   position: sticky;
   top: 1rem;
 }
@@ -652,22 +653,24 @@ button.primary:disabled {
   display: none !important;
 }
 
-.deck-header {
+/* Print settings heading, with the count of proxies and pages on the right */
+.print-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
+  gap: 0.3rem 1rem;
+  margin-bottom: 0.9rem;
 }
 
-.deck-header h2 {
+.print-head h3 {
   margin: 0;
 }
 
 .deck-stats {
   color: var(--muted);
   font-size: 0.9rem;
+  margin-left: auto; /* stays on the right, even below the title */
 }
 
 .card-grid {
