@@ -40,7 +40,7 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    versions**), which keeps exactly those printings. With the active tab's field empty, **Load Cards** offers to start an empty
    deck built card by card with the "+" tile.
 2. Pick a **card language** (it starts on the interface language, see below), the **preferred
-   versions**, and tick under **Also include** (a checklist like the print settings') the
+   versions**, and tick under **Also include** (a checklist like the print settings', one box per line) the
    sideboard, the "Considering" board and the **tokens** (and emblems)
    created by the deck's cards (unticked by default — they appear in their own category at the
    end of the grid, translated like any other card, and disappear automatically when their last
@@ -90,6 +90,9 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    give, else the best-looking one left.
    The **Translator** dropdown only appears when the card language is not English.
 3. Click **Load Cards** — card images are fetched from [Scryfall](https://scryfall.com) in the chosen language.
+   The deck's header then gives the number of proxies to print and of pages (with the paper
+   format), counting both faces of double-faced cards, or a page of backs per page with **Card
+   backs** ticked.
    Once a list is loaded, the source tabs give way to **Edit the whole list**: the same options
    (card language, translator, preferred versions, tokens — the sideboard and "Considering"
    boxes are left out) now apply to the loaded list, with **Update the list** instead of **Load

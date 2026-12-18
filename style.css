@@ -134,13 +134,8 @@ header h1 a:hover {
   color: var(--accent);
 }
 
-#bulk-head {
-  margin-bottom: 1rem;
-}
-
-#bulk-head h2 {
-  margin: 0;
-  font-size: 1.15rem;
+#bulk-note {
+  margin: -0.5rem 0 1rem;
 }
 
 .subtitle {
@@ -160,12 +155,39 @@ main > :last-child {
   margin-bottom: 0;
 }
 
+/* Every box (deck, print settings, legend, popups) shares the print
+   settings look: gold border, gold title with an icon */
 .panel {
   background: var(--panel);
-  border: 1px solid var(--border);
+  border: 2px solid var(--accent);
   border-radius: 12px;
-  padding: 1.2rem 1.4rem;
+  padding: 1.1rem 1.4rem 1.3rem;
   margin-bottom: 1.5rem;
+}
+
+#controls-title,
+.print-panel h3,
+.legend h3,
+dialog h3 {
+  margin: 0 0 0.9rem;
+  font-size: 1.05rem;
+  color: var(--accent);
+}
+
+#controls-title::before {
+  content: "📋 ";
+}
+
+#controls-title.editing::before {
+  content: "✏️ ";
+}
+
+.legend h3:first-child::before {
+  content: "📖 ";
+}
+
+.legend ul + h3::before {
+  content: "💡 ";
 }
 
 .control-row {
@@ -186,10 +208,12 @@ main > :last-child {
   max-width: 100%;
 }
 
+/* One box per line, like the print settings */
 .include-checks {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.4rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
   margin-top: 0.3rem;
 }
 
@@ -995,9 +1019,6 @@ button.primary.big {
 
 .print-panel h3 {
   grid-column: 1;
-  margin: 0 0 0.9rem;
-  font-size: 1.05rem;
-  color: var(--accent);
 }
 
 .print-panel h3::before {
@@ -1118,8 +1139,7 @@ label.check input {
 }
 
 .legend h3 {
-  margin: 0;
-  font-size: 1rem;
+  margin-bottom: 0.4rem;
 }
 
 /* A little air before the second heading. It collapses with the last item's
@@ -1135,7 +1155,7 @@ label.check input {
 dialog {
   background: var(--panel);
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 2px solid var(--accent);
   border-radius: 12px;
   padding: 1.5rem 2rem;
   max-width: 420px;

@@ -2764,7 +2764,11 @@ async function toggleTokens(on) {
 function setEditMode(on) {
   editMode = on;
   $("source-row").classList.toggle("hidden", on);
-  $("bulk-head").classList.toggle("hidden", !on);
+  $("bulk-note").classList.toggle("hidden", !on);
+  const title = $("controls-title");
+  title.dataset.i18n = on ? "bulk.title" : "controls.title";
+  title.textContent = t(title.dataset.i18n);
+  title.classList.toggle("editing", on);
   const btn = $("load-btn");
   btn.dataset.i18n = on ? "btn.apply" : "btn.load";
   btn.textContent = t(btn.dataset.i18n);
@@ -2865,8 +2869,7 @@ function updateDeckStats() {
   const totalSlots = withBacks ? totalCards : cards.reduce((s, c) => s + c.qty * c.faces.length, 0);
   const pages = Math.ceil(totalSlots / 9) * (withBacks ? 2 : 1);
   $("deck-stats").textContent = t("grid.stats", {
-    cards: totalCards, slots: totalSlots, pages,
-    cardword: plural("grid.card", totalCards),
+    slots: totalSlots, pages,
     proxyword: plural("grid.proxy", totalSlots),
     pageword: plural("grid.page", pages, { format: paperFormat().label }),
   });
