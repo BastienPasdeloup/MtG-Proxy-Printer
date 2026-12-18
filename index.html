@@ -82,6 +82,8 @@
           </div>
         </div>
 
+        <!-- Language and translator always on one line: the translator list
+             shrinks (its long labels get cut) when the box is narrow -->
         <div class="control-row inline">
           <div>
             <label for="language" data-i18n="ctrl.cardlang">Card language</label>
@@ -169,17 +171,19 @@
           <div class="deck-stats" id="deck-stats"></div>
         </div>
         <div class="print-body">
-          <!-- Format (paper, card size) and Options (checkboxes), side by side -->
+          <!-- Paper and card size on one line, then Options (checkboxes) beside
+               them, or below on a narrow box -->
           <div class="print-options">
-            <div class="print-group">
-              <span class="field-label" data-i18n="print.format">Format</span>
-              <div class="print-format">
-                <label for="print-paper" data-i18n="print.paper" data-i18n-title="print.paper.title">Paper</label>
+            <div class="print-format">
+              <div class="print-group">
+                <label for="print-paper" class="field-label" data-i18n="print.paper" data-i18n-title="print.paper.title">Paper</label>
                 <select id="print-paper">
                   <option value="a4" selected>A4</option>
                   <option value="letter" data-i18n="print.paper.letter">US Letter</option>
                 </select>
-                <label for="print-size" data-i18n="print.size" data-i18n-title="print.size.title">Card size</label>
+              </div>
+              <div class="print-group">
+                <label for="print-size" class="field-label" data-i18n="print.size" data-i18n-title="print.size.title">Card size</label>
                 <select id="print-size">
                   <option value="sleeve" selected data-i18n="print.size.sleeve">62 × 87 mm (if using perfect fit sleeves)</option>
                   <option value="card" data-i18n="print.size.card">63 × 88 mm (Magic card size)</option>

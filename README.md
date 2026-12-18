@@ -90,7 +90,8 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    without updating — and a precon's own sets come after them, as for its cards. A second copy
    of a card already in the list takes, among the printings not used yet, the one these rules
    give, else the best-looking one left.
-   The **Translator** dropdown only appears when the card language is not English.
+   The **Translator** dropdown only appears when the card language is not English, on the same
+   line as the card language.
 3. Click **Load Cards** — card images are fetched from [Scryfall](https://scryfall.com) in the chosen language.
    The **Print settings** box then gives, top right, the number of proxies to print and of pages
    (with the paper format): it follows the print settings below (both faces of double-faced cards
@@ -140,6 +141,7 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    with the card's border right next to it (black, white, or the artwork on borderless frames), so
    nothing shows where four cards meet, with or without cut lines. The **Print settings** box
    in the left column, with the button, sets what is printed (all remembered in the browser):
+   - **Paper** and **Card size** sit side by side, then the options below.
    - **Paper**: A4 (default) or US Letter. The 3 × 3 grid stays centered on either; on Letter the
      cut marks are shortened to keep clear of the narrower top and bottom margins.
    - **Card size**: 62 × 87 mm (default), slightly under a real card so the proxy slides into

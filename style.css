@@ -275,7 +275,10 @@ dialog h3 {
   display: flex;
   gap: 1rem;
   align-items: flex-end;
-  flex-wrap: wrap;
+}
+
+.control-row.inline > div:first-child {
+  flex: none;
 }
 
 label {
@@ -1089,29 +1092,27 @@ button.primary:disabled {
   max-width: 100%;
 }
 
-/* Options take the room left beside Format,
-   and only go below it on narrow screens */
-.print-group + .print-group {
-  flex: 1 1 14rem;
-}
-
+/* Paper and card size, side by side on one line: the card size list
+   shrinks (its label gets cut) when the box is narrow */
 .print-format {
-  display: grid;
-  grid-template-columns: auto minmax(0, max-content);
-  align-items: center;
-  gap: 0.6rem 0.9rem;
-  margin-top: 0.3rem;
+  display: flex;
+  gap: 1rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
-.print-format > label {
-  margin: 0;
-  font-size: 0.95rem;
-  color: var(--text);
+.print-format > .print-group:first-child {
+  flex: none;
 }
 
-/* Not stretched to the column (as wide as the longest of the two) */
 .print-format select {
-  justify-self: start;
+  display: block;
+}
+
+/* Options take the room left beside paper and card size,
+   and only go below them on narrow boxes */
+.print-options > .print-group {
+  flex: 1 1 14rem;
 }
 
 label.check {
@@ -1137,12 +1138,6 @@ label.check input {
   align-self: center;
 }
 
-@media (max-width: 640px) {
-
-  .print-format {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-}
 
 .legend ul {
   margin: 0.5rem 0 0;
