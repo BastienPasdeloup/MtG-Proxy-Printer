@@ -2798,7 +2798,6 @@ function setEditMode(on) {
   // A loaded deck switches the page to two columns (boxes left, cards right)
   document.querySelector("main").classList.toggle("loaded", on);
   $("source-row").classList.toggle("hidden", on);
-  $("bulk-note").classList.toggle("hidden", !on);
   const title = $("controls-title");
   title.dataset.i18n = on ? "bulk.title" : "controls.title";
   title.textContent = t(title.dataset.i18n);

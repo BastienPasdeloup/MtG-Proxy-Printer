@@ -134,10 +134,6 @@ header h1 a:hover {
   color: var(--accent);
 }
 
-#bulk-note {
-  margin: -0.5rem 0 1rem;
-}
-
 .subtitle {
   color: var(--muted);
   margin: 0.4rem 0 0;
@@ -521,10 +517,11 @@ summary {
   gap: 0.4rem;
 }
 
+/* Its long labels would stretch it across the box: capped, they get cut */
 #preferred-version {
   flex: 0 1 auto;
   min-width: 0;
-  max-width: 100%;
+  max-width: min(100%, 20rem);
 }
 
 .criteria-else {
@@ -1329,15 +1326,6 @@ footer a {
   margin: 0.6rem 0 0;
 }
 
-
-#version-wrap {
-  flex: 1 1 240px;
-  min-width: 220px;
-}
-
-#preferred-version {
-  width: 100%;
-}
 
 #edit-dialog {
   width: min(560px, 92vw);
