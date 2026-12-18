@@ -2,8 +2,8 @@
 
 /* ============================================================
  * MtG Proxy Printer
- * - Load a decklist from Moxfield, Archidekt, MTGTop8 or CubeCobra
- *   (or pasted text)
+ * - Load a decklist from Archidekt, MTGTop8 or CubeCobra, or pasted text
+ *   (Moxfield decks are pasted from its export)
  * - Fetch card images from Scryfall in a chosen language
  * - Fallback: English image + official translated text overlay
  * - Generate an A4 or US Letter PDF, 9 cards per page, 62 x 87 or 63 x 88 mm each
@@ -11,11 +11,12 @@
 
 const SCRYFALL = "https://api.scryfall.com";
 
-// Proxies tried in order (Moxfield / MTGTop8 / CubeCobra deck exports do
+// Proxies tried in order (Archidekt / MTGTop8 / CubeCobra deck exports do
 // not send CORS headers).
-// - corsproxy.io works for MTGTop8 but is blocked by Moxfield's Cloudflare.
-// - r.jina.ai reaches Moxfield too; it wraps the response in a markdown
-//   preamble ("Markdown Content:") that gets stripped by `post`.
+// - r.jina.ai wraps the response in a markdown preamble ("Markdown Content:")
+//   that gets stripped by `post`.
+// Moxfield is not fetched at all: its API answers requests from hosting
+// networks (every proxy) with "need a Moxfield API key", and has no CORS.
 const PROXIES = [
   { wrap: (u) => u },
   { wrap: (u) => `https://corsproxy.io/?url=${encodeURIComponent(u)}` },
@@ -110,8 +111,8 @@ async function fetchWithProxies(url, { json = false } = {}) {
 }
 
 /* ------------------------------------------------------------
- * Decklist loading (Moxfield / MTGTop8 / pasted text)
- * Returns { title, entries: [{name, qty, section}] }
+ * Decklist loading (Archidekt / MTGTop8 / CubeCobra / pasted text)
+ * Returns { title, entries: [{name, qty, section, print}] }
  * ---------------------------------------------------------- */
 
 function parseDeckText(text) {
@@ -125,49 +126,29 @@ function parseDeckText(text) {
       continue;
     }
     if (/^(sideboard|side\b|sb:?)\b/i.test(line)) { section = "sideboard"; continue; }
+    if (/^(maybeboard|considering)\b:?$/i.test(line)) { section = "maybeboard"; continue; }
     if (/^(deck|mainboard|maindeck|main\b)\b:?$/i.test(line)) { section = "mainboard"; continue; }
     if (/^(commander|companion)\b:?$/i.test(line)) { section = "mainboard"; continue; }
     if (/^\/\//.test(line)) continue; // comments
     const m = line.match(/^(?:SB:\s*)?(\d+)x?\s+(.+)$/i);
     if (m) {
       const explicitSB = /^SB:/i.test(line);
-      // Strip trailing set/collector info like "(M21) 155" or "[M21]"
-      let name = m[2].replace(/\s*[([][A-Z0-9]{2,6}[)\]]\s*\S*\s*$/i, "").trim();
-      entries.push({ name, qty: parseInt(m[1], 10), section: explicitSB ? "sideboard" : section });
+      // Moxfield / Arena exports end lines with the printing, "(2X2) 117",
+      // then foil / etched markers ("*F*", "*E*"): keep the printing as the
+      // preferred version, like a deck page's
+      const rest = m[2].replace(/(\s+\*[A-Z]+\*)+\s*$/i, "");
+      const pm = rest.match(/^(.*?)\s*[([]([A-Z0-9]{2,6})[)\]]\s*(\S*)\s*$/i);
+      const name = (pm ? pm[1] : rest).trim();
+      const print = pm?.[3] ? { set: pm[2].toLowerCase(), cn: pm[3] } : null;
+      entries.push({ name, qty: parseInt(m[1], 10), section: explicitSB ? "sideboard" : section, print });
       if (section === "mainboard" && !explicitSB) sawMain = true;
     }
   }
   return { title: t("deck.pasted"), entries };
 }
 
-async function loadMoxfield(url) {
-  const m = url.match(/moxfield\.com\/decks\/([A-Za-z0-9_-]+)/i);
-  if (!m) throw new Error(t("err.moxfieldid"));
-  const api = `https://api2.moxfield.com/v2/decks/all/${m[1]}`;
-  const data = await fetchWithProxies(api, { json: true });
-
-  const entries = [];
-  const addBoard = (board, section) => {
-    if (!board) return;
-    for (const [name, info] of Object.entries(board)) {
-      // Remember the exact printing chosen on the Moxfield page
-      const print = info.card?.set
-        ? { set: String(info.card.set).toLowerCase(), cn: String(info.card.cn ?? "") }
-        : null;
-      entries.push({ name, qty: info.quantity || 1, section, print });
-    }
-  };
-  addBoard(data.commanders, "commander");
-  addBoard(data.companions, "commander");
-  addBoard(data.mainboard, "mainboard");
-  addBoard(data.sideboard, "sideboard");
-  addBoard(data.maybeboard, "maybeboard"); // "Considering" in the Moxfield UI
-  if (entries.length === 0) throw new Error(t("err.moxfieldempty"));
-  return { title: data.name || t("deck.moxfield"), entries, sortByType: true };
-}
-
 // Archidekt exposes the whole deck as JSON (no CORS headers for us, so it
-// goes through the proxies like Moxfield). Boards are expressed as card
+// goes through the proxies). Boards are expressed as card
 // "categories": the deck lists them with an `includedInDeck` flag, the
 // premier one is the commander category, and the built-in "Sideboard" /
 // "Maybeboard" names map to our sideboard / considering boards. Categories
@@ -216,7 +197,7 @@ async function loadArchidekt(url) {
 //   The deck page shows the first seat (the drafter); `?seat=N` picks
 //   another. Of the deck's export formats only XMage carries everything we
 //   need in a few lines — deck name, quantities, printings, sideboard — and
-//   like Moxfield it has to go through the proxies.
+//   like Archidekt it has to go through the proxies.
 const CUBECOBRA_DECK = /cubecobra\.com\/cube\/deck\/(?:download\/[a-z]+\/)?([A-Za-z0-9_-]+)(?:\/(\d+))?/i;
 const CUBECOBRA_CUBE = /cubecobra\.com\/cube\/(?:api\/cubeJSON|[a-z]+)\/([^/?#]+)/i;
 
@@ -337,9 +318,15 @@ async function fetchDecklist() {
   const pasted = $("deck-text").value.trim();
 
   let deck = null;
-  if (url) {
-    if (/moxfield\.com/i.test(url)) deck = await loadMoxfield(url);
-    else if (/archidekt\.com/i.test(url)) deck = await loadArchidekt(url);
+  if (/moxfield\.com/i.test(url)) {
+    // Moxfield cannot be read from here (see PROXIES): point to its export,
+    // and once a list is pasted, use it alone
+    if (!pasted) {
+      $("paste-fallback").open = true;
+      throw new Error(t("err.moxfield"));
+    }
+  } else if (url) {
+    if (/archidekt\.com/i.test(url)) deck = await loadArchidekt(url);
     else if (/mtgtop8\.com/i.test(url)) deck = await loadMtgTop8(url);
     else if (/cubecobra\.com/i.test(url)) deck = await loadCubeCobra(url);
     else throw new Error(t("err.url"));
@@ -1970,7 +1957,8 @@ async function buildCardEntry(englishCard, lang, loc, eng, prefPrint, versionMod
   const prints = [...langPrints, ...engPrints]
     .sort((a, b) => (a.released_at || "").localeCompare(b.released_at || ""));
 
-  // Default print selection. With a deck-page printing (Moxfield):
+  // Default print selection. With a deck-page printing (Archidekt,
+  // CubeCobra, or a pasted Moxfield / Arena export):
   // - "language" mode: that printing in the chosen language, else any print
   //   in the chosen language, else that printing in English (overlay).
   // - "source" mode: that printing in the chosen language (same artwork),
@@ -3694,14 +3682,15 @@ let deckBoards = null;
 //   not kept in English (in English the deck page's own printing is used, so
 //   there is no version to prefer and nothing to translate),
 // - the version preference needs a source that gives the printing of each
-//   card (Moxfield, Archidekt, CubeCobra),
+//   card (Archidekt, CubeCobra, or a pasted Moxfield / Arena export),
 // - the sideboard and "Considering" filters are only offered once the deck
 //   entered is known to have that board, so with nothing (or nothing
 //   readable) entered only the tokens filter is left.
 // The tokens filter is always shown: tokens are not a board, they are created
 // by the deck's own cards and only known once every card is resolved.
 function updateOptionalControls() {
-  const rich = /moxfield\.com|archidekt\.com|cubecobra\.com/i.test($("deck-url").value);
+  const rich = /archidekt\.com|cubecobra\.com/i.test($("deck-url").value) ||
+    /[([][A-Z0-9]{2,6}[)\]]\s*\S/i.test($("deck-text").value);
   const translating = $("language").value !== "en";
   $("translator-wrap").classList.toggle("hidden", !translating);
   $("version-wrap").classList.toggle("hidden", !(rich && translating));
@@ -3713,14 +3702,15 @@ function updateOptionalControls() {
 // debounced while typing, and only once the URL looks complete, so a
 // half-typed address is not sent to the proxies. The fetch is the one
 // "Load Cards" will reuse, so nothing is paid twice.
-const DECK_URL_READY = /moxfield\.com\/decks\/[A-Za-z0-9_-]+|archidekt\.com\/decks\/\d+|mtgtop8\.com\/.*[?&]d=\d+|cubecobra\.com\/cube\/(?:deck\/[A-Za-z0-9_-]+|[a-z]+\/[^/?#]+)/i;
+const DECK_URL_READY = /archidekt\.com\/decks\/\d+|mtgtop8\.com\/.*[?&]d=\d+|cubecobra\.com\/cube\/(?:deck\/[A-Za-z0-9_-]+|[a-z]+\/[^/?#]+)/i;
 let boardsTimer = null;
 let boardsToken = 0;
 
 function refreshDeckBoards() {
   clearTimeout(boardsTimer);
   const token = ++boardsToken;
-  const url = $("deck-url").value.trim();
+  let url = $("deck-url").value.trim();
+  if (/moxfield\.com/i.test(url)) url = ""; // never read: only the pasted list counts
   const pasted = $("deck-text").value.trim();
   if ((url && !DECK_URL_READY.test(url)) || (!url && !pasted)) {
     deckBoards = null; // nothing usable to look at yet

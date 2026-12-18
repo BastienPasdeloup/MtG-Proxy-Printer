@@ -5,9 +5,15 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
 
 ## Usage
 
-1. Paste a **Moxfield** (`moxfield.com/decks/…`), **Archidekt** (`archidekt.com/decks/…`), **MTGTop8**
-   (`mtgtop8.com/event?e=…&d=…`) or **CubeCobra** URL and/or paste a plain-text decklist (both load together when both are given). With no input at all,
+1. Paste an **Archidekt** (`archidekt.com/decks/…`), **MTGTop8** (`mtgtop8.com/event?e=…&d=…`) or
+   **CubeCobra** URL and/or paste a plain-text decklist (both load together when both are given). With no input at all,
    **Load Cards** offers to start an empty deck built card by card with the "+" tile.
+   **Moxfield** decks cannot be read from their URL any more: Moxfield refuses requests coming
+   through the CORS proxies (it asks for an API key) and allows no cross-origin request, so a
+   Moxfield URL just explains what to do instead — export the deck from Moxfield (**Export**
+   button) and paste the list. A pasted list in the Moxfield or Arena format
+   (`4 Lightning Bolt (2X2) 117 *F*`) keeps each card's printing, like a deck page, and its
+   `SIDEBOARD:` / `MAYBEBOARD:` headers fill the sideboard and "Considering" boards.
    A CubeCobra address may be either a drafted deck (`cubecobra.com/cube/deck/…`) or a whole cube
    (`cubecobra.com/cube/overview/…`, `/cube/list/…`, …). A deck belongs to a draft with one seat per
    drafter: the first seat is loaded, and `?seat=N` appended to the URL picks another one.
@@ -20,14 +26,16 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    (venture / initiative), Start Your Engines!, Energy Reserve ({E}) and a Storm counter card.
    Whatever this setting, the token category is always shown, with its own **+** tile to add
    tokens, emblems or game aids by hand (see step 3).
-   The "Considering" board is read from Moxfield, from Archidekt's *Maybeboard* and from a
-   CubeCobra cube's *Maybeboard* (a CubeCobra deck has a sideboard instead).
+   The "Considering" board is read from Archidekt's *Maybeboard*, from a CubeCobra cube's
+   *Maybeboard* (a CubeCobra deck has a sideboard instead) and from a pasted list's `MAYBEBOARD:`
+   (or `Considering`) section.
    The **Sideboard** and **Considering** dropdowns are only shown when the deck actually has such a
    board: shortly after a deck URL is entered (or a list is pasted) the decklist is read in the
    background — that same read is reused by **Load Cards**, so nothing is fetched twice. Until then
    (and with nothing entered) only **Tokens** is offered, which is always available since tokens are
    not a board of the deck but are created by its own cards.
-   For Moxfield, Archidekt and CubeCobra decks (all of which give the printing of each card), a **Preferred version**
+   For Archidekt and CubeCobra decks and for pasted Moxfield / Arena exports (all of which give the
+   printing of each card), a **Preferred version**
    dropdown chooses between keeping the exact printings from the deck page (same artworks, more
    text-overlay translations) or swapping to printings in the chosen language when the deck page's
    one was never printed in it (default).
@@ -131,10 +139,11 @@ image (black/white borders and full-art edges are left alone).
 
 - Pure static HTML/CSS/JS, no build step, no backend. `i18n.js` must be loaded before `app.js`. PDF generation via [jsPDF](https://github.com/parallax/jsPDF).
 - Scryfall's API is called directly from the browser (CORS-enabled), and so is CubeCobra's public
-  cube API (`/cube/api/cubeJSON/…`). Moxfield, Archidekt, MTGTop8 and CubeCobra's deck exports
-  do not allow cross-origin requests, so those decklists are fetched through public CORS proxies
-  (corsproxy.io, r.jina.ai, allorigins.win, codetabs.com — tried in order). If all proxies are down,
-  use the manual paste fallback.
+  cube API (`/cube/api/cubeJSON/…`). Archidekt, MTGTop8 and CubeCobra's deck exports do not allow
+  cross-origin requests, so those decklists are fetched through public CORS proxies (corsproxy.io,
+  r.jina.ai, allorigins.win, codetabs.com — tried in order). If all proxies are down, use the manual
+  paste fallback. Moxfield is never fetched: its API answers requests from hosting networks, such as
+  these proxies, with a 403 asking for an API key.
 
 ## Legal
 
