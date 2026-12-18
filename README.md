@@ -24,7 +24,7 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
      them in a scrolling list (Commander decks by default; a type filter offers the others — theme decks, duel decks,
      Jumpstart, Secret Lair drops…, digital-only products left out), searched by deck name, set
      code or set name. A precon loads with each card's exact original printing (commander and
-     sideboard included) and turns **Tokens** to *Include*: the tokens MTGJSON lists for the deck
+     sideboard included) and ticks **Tokens**: the tokens MTGJSON lists for the deck
      (recent decks only) come with their own printing, the others are found like any deck's
      tokens and taken from the deck's token set (`T` + its code, e.g. `TC13`) when Scryfall has it
      there. With a card language other than English, its cards come in that language whenever
@@ -40,9 +40,9 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    versions**), which keeps exactly those printings. With the active tab's field empty, **Load Cards** offers to start an empty
    deck built card by card with the "+" tile.
 2. Pick a **card language** (it starts on the interface language, see below), the **preferred
-   versions**, and choose whether to
-   include the sideboard, the "Considering" board and the **tokens** (and emblems)
-   created by the deck's cards (excluded by default — they appear in their own category at the
+   versions**, and tick under **Also include** (a checklist like the print settings') the
+   sideboard, the "Considering" board and the **tokens** (and emblems)
+   created by the deck's cards (unticked by default — they appear in their own category at the
    end of the grid, translated like any other card, and disappear automatically when their last
    producing card is removed). Including tokens also brings the **game-aid helper cards** the deck
    calls for: City's Blessing (ascend), The Monarch, the dungeons and their reward tokens
@@ -52,7 +52,7 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    The "Considering" board is read from Archidekt's *Maybeboard*, from a CubeCobra cube's
    *Maybeboard* (a CubeCobra deck has a sideboard instead) and from a pasted list's `MAYBEBOARD:`
    (or `Considering`) section.
-   The **Sideboard** and **Considering** dropdowns are only shown when the deck actually has such a
+   The **Sideboard** and **Considering** boxes are only shown when the deck actually has such a
    board: shortly after a deck URL is entered (or a list is pasted) the decklist is read in the
    background — that same read is reused by **Load Cards**, so nothing is fetched twice. Until then
    (and with nothing entered) only **Tokens** is offered, which is always available since tokens are
@@ -91,12 +91,15 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    The **Translator** dropdown only appears when the card language is not English.
 3. Click **Load Cards** — card images are fetched from [Scryfall](https://scryfall.com) in the chosen language.
    Once a list is loaded, the source tabs give way to **Edit the whole list**: the same options
-   (card language, translator, preferred versions, tokens, sideboard, "Considering") now apply
-   to the loaded list, with **Update the list** instead of **Load Cards**. The list is rebuilt
-   from its current state — cards added, removed or recounted by hand are kept, each card goes
-   back to its deck-page printing before the options apply, boards switched off can be switched
-   back on, tokens found from the cards are collected again (tokens added by hand stay) — so
-   printings and translated texts picked card by card are worked out again. Clicking the site
+   (card language, translator, preferred versions, tokens — the sideboard and "Considering"
+   boxes are left out) now apply to the loaded list, with **Update the list** instead of **Load
+   Cards**. The list is rebuilt from its current state, in the order the cards have on the page
+   (cards added with "+" stay where they are) — cards added, removed or recounted by hand are
+   kept, each card goes back to its deck-page printing before the options apply, tokens found
+   from the cards are collected again (tokens added by hand stay) — so printings and translated
+   texts picked card by card are worked out again. When only **Tokens** was changed, nothing is
+   rebuilt: ticked, the missing tokens are added (a precon's own ones come back); unticked, the
+   tokens found from the cards are removed (those added by hand stay). Clicking the site
    title goes back to the start page (after a confirmation, since the loaded list is dropped;
    what was entered in the source tab stays).
    A **+** tile at the end of the grid lets you add extra cards by name (with autocompletion),

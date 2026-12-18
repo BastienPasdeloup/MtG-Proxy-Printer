@@ -2366,8 +2366,12 @@ let editMode = false; // a list is loaded: the options edit it as a whole
 // Preferred versions the list was built with (snapshot of the controls taken
 // by Load / Update): retries and cards added with "+" follow the same rules
 // even if the controls were changed since without updating the list.
-let pageRules = { criteria: [], fallback: "language" };
-const takePageRules = () => { pageRules = { criteria: [...versionCriteria], fallback: fallbackPref() }; };
+// Also the language, translator and tokens choice, to tell what an update
+// changes.
+let pageRules = { criteria: [], fallback: "language", lang: "en", translator: "", tokens: false };
+const currentRules = () => ({ criteria: [...versionCriteria], fallback: fallbackPref(),
+  lang: $("language").value, translator: $("translator").value, tokens: $("include-tokens").checked });
+const takePageRules = () => { pageRules = currentRules(); };
 
 // Deck-page display order: commanders first, then type groups as shown on
 // Moxfield, alphabetical within each group.
@@ -2659,7 +2663,7 @@ async function onLoadCards() {
 // board, and a precon's own tokens when tokens are excluded (tokens added by
 // hand always stay)
 function boardFilter() {
-  const want = (id) => $(id).value === "yes";
+  const want = (id) => $(id).checked;
   const keep = { sideboard: want("include-sideboard"), maybeboard: want("include-maybeboard"),
     tokens: want("include-tokens") };
   return (e) => e.section === "tokens" ? !!e.deckToken && !keep.tokens
@@ -2681,7 +2685,7 @@ function mergeEntries(entries) {
 // Tokens, emblems and game aids created by the cards in the list, when
 // tokens are included
 async function loadDeckTokens() {
-  if ($("include-tokens").value !== "yes") return;
+  if (!pageRules.tokens) return;
   const tokenEntries = await collectTokenEntries(cards.map((c) => c.english));
   if (tokenEntries.length) {
     failedEntries.push(...await loadEntries(tokenEntries, currentLang, false, deckState.sets));
@@ -2699,6 +2703,13 @@ async function onApplyBulk() {
   btn.disabled = true;
   $("retry-btn").classList.add("hidden");
   try {
+    const next = currentRules();
+    const { tokens: _a, ...was } = pageRules;
+    const { tokens: _b, ...now } = next;
+    if (next.tokens !== pageRules.tokens && JSON.stringify(was) === JSON.stringify(now)) {
+      await toggleTokens(next.tokens);
+      return;
+    }
     const current = cards
       .filter((c) => c.section !== "tokens" || c.manual)
       .map((c) => ({ name: c.name, qty: c.qty, section: c.section, card: c.english,
@@ -2714,7 +2725,9 @@ async function onApplyBulk() {
     failedEntries = [];
     currentLang = $("language").value;
     takePageRules();
-    failedEntries = await loadEntries(entries, currentLang, deckState.sortByType, deckState.sets);
+    // Cards stay in the order they had on the page (cards added with "+"
+    // included), rather than being sorted by type again
+    failedEntries = await loadEntries(entries, currentLang, false, deckState.sets);
     await loadDeckTokens();
     reportLoadResult();
   } catch (e) {
@@ -2723,6 +2736,27 @@ async function onApplyBulk() {
   } finally {
     btn.disabled = false;
   }
+}
+
+// Only the tokens option changed: the rest of the list stays as it is.
+// Switched on, the deck's own tokens (a precon's) come back and the missing
+// ones are collected; switched off, the tokens found from the cards go (a
+// precon's own wait in deckState.extra), those added by hand stay.
+async function toggleTokens(on) {
+  pageRules = { ...pageRules, tokens: on };
+  if (on) {
+    const own = deckState.extra.filter((e) => e.section === "tokens");
+    deckState.extra = deckState.extra.filter((e) => e.section !== "tokens");
+    if (own.length) failedEntries.push(...await loadEntries(own, currentLang, false, deckState.sets));
+    await loadDeckTokens();
+  } else {
+    const gone = (c) => c.section === "tokens" && (!c.manual || c.deckToken);
+    deckState.extra.push(...cards.filter((c) => gone(c) && c.deckToken).map((c) => ({
+      name: c.name, qty: c.qty, section: c.section, card: c.english, print: c.deckPrint,
+      manual: c.manual, deckToken: true })));
+    cards = cards.filter((c) => !gone(c));
+  }
+  reportLoadResult();
 }
 
 // Start page (choose a source, load) vs. bulk edit of the loaded list: the
@@ -2734,6 +2768,7 @@ function setEditMode(on) {
   const btn = $("load-btn");
   btn.dataset.i18n = on ? "btn.apply" : "btn.load";
   btn.textContent = t(btn.dataset.i18n);
+  updateOptionalControls();
 }
 
 // The site title leads back to the start page (after confirming, since the
@@ -3635,7 +3670,7 @@ async function addCustomCard(name, qty = 1, { card = null, section = "mainboard"
 
   // If tokens are included, also add the tokens/emblems this card creates
   // (skipping any already in the grid).
-  if (!isToken && $("include-tokens").value === "yes") {
+  if (!isToken && pageRules.tokens) {
     const tokenEntries = await collectTokenEntries([englishCard]);
     if (tokenEntries.length) await loadEntries(tokenEntries, lang);
   }
@@ -4000,7 +4035,7 @@ function selectSource(name, focus = false) {
   try { localStorage.setItem("mtg-proxy-source", name); } catch { /* private mode */ }
   // A precon comes with its tokens (the option stays visible and can be
   // switched back)
-  if (name === "precon") $("include-tokens").value = "yes";
+  if (name === "precon") $("include-tokens").checked = true;
   showSource();
   updateOptionalControls();
   refreshDeckBoards();
@@ -4098,8 +4133,8 @@ function updateOptionalControls() {
   const sel = $("preferred-version");
   sel.querySelector('option[value="source"]').hidden = !(rich && translating);
   sel.value = fallbackPref();
-  $("sideboard-wrap").classList.toggle("hidden", !deckBoards?.sideboard);
-  $("maybeboard-wrap").classList.toggle("hidden", !deckBoards?.maybeboard);
+  $("sideboard-wrap").classList.toggle("hidden", editMode || !deckBoards?.sideboard);
+  $("maybeboard-wrap").classList.toggle("hidden", editMode || !deckBoards?.maybeboard);
 }
 
 // Read the deck behind the current inputs to learn which boards it has. Runs

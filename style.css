@@ -186,6 +186,13 @@ main > :last-child {
   max-width: 100%;
 }
 
+.include-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.4rem;
+  margin-top: 0.3rem;
+}
+
 .control-row.inline {
   display: flex;
   gap: 1rem;
@@ -973,7 +980,12 @@ button.primary.big {
 
 /* Print settings box, under the card grid: options stacked on the left,
    the Generate button on the right (below them on narrow screens) */
+/* Heading and options on the left; the Generate button on the right,
+   centered on the whole box (heading included) */
 .print-panel {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
   background: var(--panel);
   border: 2px solid var(--accent);
   border-radius: 12px;
@@ -982,6 +994,7 @@ button.primary.big {
 }
 
 .print-panel h3 {
+  grid-column: 1;
   margin: 0 0 0.9rem;
   font-size: 1.05rem;
   color: var(--accent);
@@ -992,14 +1005,12 @@ button.primary.big {
 }
 
 .print-body {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 1.2rem 0;
+  display: contents;
 }
 
 /* Two columns: labels, then their dropdowns; checkboxes and the hint span both */
 .print-options {
+  grid-column: 1;
   display: grid;
   grid-template-columns: auto minmax(0, max-content);
   align-items: center;
@@ -1053,12 +1064,15 @@ label.check input {
 /* The button gets the whole room right of the options and sits centered in
    it; equal side margins keep it clear of them without shifting the center */
 .print-body #generate-btn {
+  grid-column: 2;
+  grid-row: 1 / span 2;
   justify-self: center;
+  align-self: center;
   margin-inline: 1rem;
 }
 
 @media (max-width: 640px) {
-  .print-body {
+  .print-panel {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1071,8 +1085,10 @@ label.check input {
   }
 
   .print-body #generate-btn {
+    grid-column: 1;
+    grid-row: auto;
     justify-self: stretch;
-    margin-inline: 0;
+    margin: 1.2rem 0 0;
   }
 }
 

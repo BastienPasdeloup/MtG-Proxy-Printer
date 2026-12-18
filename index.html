@@ -130,27 +130,23 @@
           </select>
         </div>
       </div>
-      <div class="control-row inline">
-        <div id="tokens-wrap">
-          <label for="include-tokens" data-i18n="ctrl.tokens">Tokens</label>
-          <select id="include-tokens">
-            <option value="no" data-i18n="opt.exclude">Exclude</option>
-            <option value="yes" data-i18n="opt.include">Include</option>
-          </select>
-        </div>
-        <div id="sideboard-wrap" class="hidden">
-          <label for="include-sideboard" data-i18n="ctrl.sideboard">Sideboard</label>
-          <select id="include-sideboard">
-            <option value="yes" data-i18n="opt.include">Include</option>
-            <option value="no" data-i18n="opt.exclude">Exclude</option>
-          </select>
-        </div>
-        <div id="maybeboard-wrap" class="hidden">
-          <label for="include-maybeboard" data-i18n="ctrl.maybeboard">Considering</label>
-          <select id="include-maybeboard">
-            <option value="no" data-i18n="opt.exclude">Exclude</option>
-            <option value="yes" data-i18n="opt.include">Include</option>
-          </select>
+      <!-- Same checklist look as the print settings; the boards only once the
+           deck is known to have them, and not in the bulk edit -->
+      <div class="control-row" id="include-row">
+        <span class="field-label" data-i18n="ctrl.include">Also include</span>
+        <div class="include-checks">
+          <label class="check" id="tokens-wrap">
+            <input type="checkbox" id="include-tokens">
+            <span data-i18n="ctrl.tokens">Tokens</span>
+          </label>
+          <label class="check hidden" id="sideboard-wrap">
+            <input type="checkbox" id="include-sideboard" checked>
+            <span data-i18n="ctrl.sideboard">Sideboard</span>
+          </label>
+          <label class="check hidden" id="maybeboard-wrap">
+            <input type="checkbox" id="include-maybeboard">
+            <span data-i18n="ctrl.maybeboard">Considering</span>
+          </label>
         </div>
       </div>
       <div class="control-row">
