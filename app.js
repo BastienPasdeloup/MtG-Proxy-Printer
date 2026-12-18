@@ -2897,8 +2897,12 @@ function renderGrid() {
 // and each page of cards is followed by its page of backs.
 function updateDeckStats() {
   const withBacks = $("print-backs").checked;
-  const totalCards = cards.reduce((s, c) => s + c.qty, 0);
-  const totalSlots = withBacks ? totalCards : cards.reduce((s, c) => s + c.qty * c.faces.length, 0);
+  const hasDfc = cards.some((c) => c.faces.length > 1);
+  $("dfc-wrap").classList.toggle("hidden", !hasDfc);
+  // Both faces of a double-faced card take two slots, unless the other face
+  // goes on the back of the sheet
+  const bothFaces = $("print-dfc").checked && !withBacks;
+  const totalSlots = cards.reduce((s, c) => s + c.qty * (bothFaces ? c.faces.length : 1), 0);
   const pages = Math.ceil(totalSlots / 9) * (withBacks ? 2 : 1);
   $("deck-stats").textContent = t("grid.stats", {
     slots: totalSlots, pages,
@@ -3757,27 +3761,60 @@ async function rotateToPortrait(dataUrl) {
   return canvas.toDataURL("image/jpeg", 0.92);
 }
 
-// Ask whether double-sided cards should print both faces or only the front.
+// Square off a scan's rounded corners: each pixel outside the curve takes the
+// color of the card just inside it, along the same radius, so the border (or
+// borderless art) simply runs on to the square corner. Done in the image
+// itself: vector triangles drawn on top never quite matched the scan, and
+// showed as small crosses where four cards meet.
+async function squareCorners(dataUrl) {
+  const img = new Image();
+  await new Promise((resolve, reject) => {
+    img.onload = resolve;
+    img.onerror = reject;
+    img.src = dataUrl;
+  });
+  const W = img.naturalWidth, H = img.naturalHeight;
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(img, 0, 0);
+  // Scans have a corner radius of ~4% of the card width: R covers it, with
+  // the anti-aliased edge blended over the last few pixels
+  const R = Math.max(4, Math.round(0.045 * Math.min(W, H)));
+  const inner = 0.82 * R, edge = 0.91 * R;
+  // Corner squares, with the curve's center in each square's own pixels
+  for (const [ox, oy, cx, cy] of [[0, 0, R, R], [W - R, 0, 0, R], [0, H - R, R, 0], [W - R, H - R, 0, 0]]) {
+    const data = ctx.getImageData(ox, oy, R, R);
+    const px = data.data;
+    for (let y = 0; y < R; y++) {
+      for (let x = 0; x < R; x++) {
+        const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+        const d = Math.hypot(dx, dy);
+        if (d <= edge) continue;
+        // Source: a 3 x 3 average (smooths out JPEG noise), clamped to the square
+        const sx = Math.floor(cx + dx / d * inner), sy = Math.floor(cy + dy / d * inner);
+        const src = [0, 0, 0];
+        for (let v = -1; v <= 1; v++) {
+          for (let u = -1; u <= 1; u++) {
+            const j = (Math.min(R - 1, Math.max(0, sy + v)) * R + Math.min(R - 1, Math.max(0, sx + u))) * 4;
+            for (let k = 0; k < 3; k++) src[k] += px[j + k] / 9;
+          }
+        }
+        const a = Math.min(1, (d - edge) / (R - edge)), i = (y * R + x) * 4;
+        for (let k = 0; k < 3; k++) px[i + k] += (src[k] - px[i + k]) * a;
+      }
+    }
+    ctx.putImageData(data, ox, oy);
+  }
+  return canvas.toDataURL("image/jpeg", 0.95);
+}
+
 // No decklist given: propose starting an empty deck (cards added via "+").
 function askEmptyDeck() {
   return new Promise((resolve) => {
     const dlg = $("empty-dialog");
     dlg.addEventListener("close", () => resolve(dlg.returnValue === "start"), { once: true });
-    dlg.showModal();
-  });
-}
-
-// Resolves to "both" / "front", or null when the dialog was dismissed with
-// the cross or Escape — the PDF is then not generated at all, rather than
-// silently falling back to one of the two answers.
-function askDfcChoice(count) {
-  return new Promise((resolve) => {
-    const dlg = $("dfc-dialog");
-    $("dfc-text").innerHTML = t("dlg.dfc.body", { n: count });
-    dlg.addEventListener("close", () => {
-      const v = dlg.returnValue;
-      resolve(v === "both" || v === "front" ? v : null);
-    }, { once: true });
     dlg.showModal();
   });
 }
@@ -3801,15 +3838,9 @@ async function onGeneratePdf() {
   try {
     const withBacks = $("print-backs").checked; // a page of backs after each page
     const cutLines = $("print-cutlines").checked;
-    // With card backs, double-faced cards simply get their other face on the
-    // back: the question below is only for one-sided printing.
-    const dfcCount = cards.filter((c) => c.faces.length > 1).length;
-    let includeBacks = false;
-    if (dfcCount > 0 && !withBacks) {
-      const choice = await askDfcChoice(dfcCount);
-      if (choice === null) return; // dismissed
-      includeBacks = choice === "both";
-    }
+    // Double-faced cards: both faces, or the front only. With card backs, the
+    // other face goes behind the front instead of taking a slot of its own.
+    const bothFaces = $("print-dfc").checked;
     const { jsPDF } = window.jspdf;
     const paper = paperFormat();
     const doc = new jsPDF({ unit: "mm", format: paper.jspdf });
@@ -3822,11 +3853,6 @@ async function onGeneratePdf() {
     const MARGIN_X = (PAGE_W - COLS * CARD_W) / 2;
     const MARGIN_Y = (PAGE_H - ROWS * CARD_H) / 2;
 
-    // Corner treatment depends on the printing's frame:
-    // - full-art / borderless: the art runs to the edge, so adding a corner
-    //   triangle would cover artwork — leave the corners untouched.
-    // - white-bordered cards: fill the corners white to match the border.
-    // - otherwise (black border): fill them black.
     // Flatten: each copy of each printed face is one slot. Split cards are
     // stored landscape for display — rotate them back to portrait here.
     // With card backs, each slot also carries what goes behind it: the
@@ -3834,10 +3860,11 @@ async function onGeneratePdf() {
     const cardBack = withBacks ? await cardBackDataUrl() : null;
     const slots = [];
     for (const card of cards) {
-      const faces = includeBacks ? card.faces : card.faces.slice(0, 1);
+      const dfc = bothFaces && card.faces.length > 1;
+      const faces = dfc && !withBacks ? card.faces : card.faces.slice(0, 1);
       for (let i = 0; i < card.qty; i++) {
         for (const f of faces) {
-          slots.push({ url: f, rotated: !!card.rotated, back: withBacks ? (card.faces[1] || cardBack) : null });
+          slots.push({ url: f, rotated: !!card.rotated, back: withBacks ? (dfc ? card.faces[1] : cardBack) : null });
         }
       }
     }
@@ -3848,30 +3875,12 @@ async function onGeneratePdf() {
       }
     }
 
-    const CORNER = 3.2; // mm — matches the ~3 mm card corner radius
-
-    // Each corner replicates the card's border right next to it (black,
-    // white, or — on full-art frames — the artwork color), sampled from the
-    // placed image. Cached per placed image.
-    const cornerColors = new Map();
-    const sampleCorners = async (url) => {
-      const img = new Image();
-      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
-      const w = 200, h = Math.round(200 * img.naturalHeight / img.naturalWidth);
-      const c = document.createElement("canvas"); c.width = w; c.height = h;
-      const cx = c.getContext("2d"); cx.drawImage(img, 0, 0, w, h);
-      const at = (fx, fy) => {
-        const d = cx.getImageData(Math.round(fx * w), Math.round(fy * h), 1, 1).data;
-        return [d[0], d[1], d[2]];
-      };
-      // ~0.7x the corner radius inward, where the border sits next to the corner
-      const rx = 0.7 * CORNER / CARD_W, ry = 0.7 * CORNER / CARD_H;
-      return { tl: at(rx, ry), tr: at(1 - rx, ry), bl: at(rx, 1 - ry), br: at(1 - rx, 1 - ry) };
-    };
+    // Square off the scans' rounded corners (baked into each image, see
+    // squareCorners), so a straight cut looks clean. Cached per image.
+    const squared = new Map();
     for (const s of slots) {
-      const placed = s.rotated ? portraitCache.get(s.url) : s.url;
-      for (const url of [placed, s.back]) {
-        if (url && !cornerColors.has(url)) cornerColors.set(url, await sampleCorners(url));
+      for (const url of [s.rotated ? portraitCache.get(s.url) : s.url, s.back]) {
+        if (url && !squared.has(url)) squared.set(url, await squareCorners(url));
       }
     }
 
@@ -3893,19 +3902,6 @@ async function onGeneratePdf() {
       }
     };
 
-    // Square off the card's rounded corners so a straight cut looks clean.
-    // Every corner takes the sampled border color right next to it, so black
-    // borders get black, white borders white, and full-art art blends in.
-    const squareCorners = (x, y, placedUrl) => {
-      const cc = cornerColors.get(placedUrl) ||
-        { tl: [0, 0, 0], tr: [0, 0, 0], bl: [0, 0, 0], br: [0, 0, 0] };
-      const r = CORNER;
-      const fill = (rgb) => doc.setFillColor(rgb[0], rgb[1], rgb[2]);
-      fill(cc.tl); doc.triangle(x, y, x + r, y, x, y + r, "F");
-      fill(cc.tr); doc.triangle(x + CARD_W, y, x + CARD_W - r, y, x + CARD_W, y + r, "F");
-      fill(cc.bl); doc.triangle(x, y + CARD_H, x + r, y + CARD_H, x, y + CARD_H - r, "F");
-      fill(cc.br); doc.triangle(x + CARD_W, y + CARD_H, x + CARD_W - r, y + CARD_H, x + CARD_W, y + CARD_H - r, "F");
-    };
 
     // Thin grey lines between adjacent cards, drawn on top of the images as
     // a cutting guide (the outer edge is covered by the cut marks).
@@ -3925,8 +3921,7 @@ async function onGeneratePdf() {
     const placeCard = (dataUrl, col, row) => {
       const x = MARGIN_X + col * CARD_W;
       const y = MARGIN_Y + row * CARD_H;
-      doc.addImage(dataUrl, "JPEG", x, y, CARD_W, CARD_H);
-      squareCorners(x, y, dataUrl);
+      doc.addImage(squared.get(dataUrl), "JPEG", x, y, CARD_W, CARD_H);
     };
 
     const perPage = COLS * ROWS;
@@ -3975,7 +3970,11 @@ $("retry-btn").addEventListener("click", onRetryFailed);
 $("generate-btn").addEventListener("click", onGeneratePdf);
 
 // Print options, remembered in the browser (a per-viewer convenience)
-for (const [id, key] of [["print-backs", "mtg-proxy-print-backs"], ["print-cutlines", "mtg-proxy-print-cutlines"]]) {
+for (const [id, key] of [
+  ["print-backs", "mtg-proxy-print-backs"],
+  ["print-cutlines", "mtg-proxy-print-cutlines"],
+  ["print-dfc", "mtg-proxy-print-dfc"],
+]) {
   const box = $(id);
   try {
     const stored = localStorage.getItem(key);
@@ -3983,11 +3982,9 @@ for (const [id, key] of [["print-backs", "mtg-proxy-print-backs"], ["print-cutli
   } catch { /* private mode */ }
   box.addEventListener("change", () => {
     try { localStorage.setItem(key, box.checked ? "1" : "0"); } catch { /* private mode */ }
-    $("print-backs-hint").classList.toggle("hidden", !$("print-backs").checked);
     updateDeckStats();
   });
 }
-$("print-backs-hint").classList.toggle("hidden", !$("print-backs").checked);
 {
   const paper = $("print-paper");
   try {

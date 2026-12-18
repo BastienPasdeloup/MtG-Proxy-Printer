@@ -91,8 +91,8 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    The **Translator** dropdown only appears when the card language is not English.
 3. Click **Load Cards** — card images are fetched from [Scryfall](https://scryfall.com) in the chosen language.
    The deck's header then gives the number of proxies to print and of pages (with the paper
-   format), counting both faces of double-faced cards, or a page of backs per page with **Card
-   backs** ticked.
+   format): it follows the print settings below (both faces of double-faced cards or the fronts
+   only, a page of backs per page with **Card backs** ticked).
    Once a list is loaded, the source tabs give way to **Edit the whole list**: the same options
    (card language, translator, preferred versions, and under **Also include** the tokens and,
    when the list has them, the sideboard and "Considering" boards) now apply to the loaded list, with **Update the list** instead of **Load
@@ -129,9 +129,9 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    card to edit its name, type line and text manually (only the fields painted on that card
    are offered).
 5. Click **Generate Proxies** — downloads a PDF with 9 cards per page, with the
-   cards' rounded corners squared off for a clean cut. The bottom corners are always black (white on
-   white-bordered cards); the top corners take the color of the border right next to them (black,
-   white, or the artwork's color on full-art frames) so they blend in. The **Print settings** box
+   cards' rounded corners squared off for a clean cut: the corner is filled, in the image itself,
+   with the card's border right next to it (black, white, or the artwork on borderless frames), so
+   nothing shows where four cards meet, with or without cut lines. The **Print settings** box
    under the card grid, next to the button, sets what is printed (all remembered in the browser):
    - **Paper**: A4 (default) or US Letter. The 3 × 3 grid stays centered on either; on Letter the
      cut marks are shortened to keep clear of the narrower top and bottom margins.
@@ -143,10 +143,11 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
      double-sided **flipping on the long edge** — the backs are mirrored left ↔ right so each one
      lands behind its card. Cards get the regular Magic back, double-faced cards their other face
      (no cut lines are drawn on the backs, where a slight misalignment would show them).
-   Without card backs, if the deck contains double-sided cards, you are asked whether to print their
-   backs as separate cards. Print at **100% scale** (no "fit to page").
-   Every dialog can be dismissed with its **✕** or the **Escape** key, which cancels the action
-   (dismissing the double-sided question generates no PDF at all).
+   - **Both faces of double-faced cards** (on by default, only shown when the deck has some): their
+     back face is printed too, as a separate card, or behind the front with **Card backs**. Unticked,
+     only the fronts are printed (with the regular Magic back behind them with **Card backs**).
+   Print at **100% scale** (no "fit to page").
+   Every dialog can be dismissed with its **✕** or the **Escape** key, which cancels the action.
 
 Nothing is stored server-side — the app has no backend and keeps everything in the page, so it warns
 before you leave once a deck is loaded.

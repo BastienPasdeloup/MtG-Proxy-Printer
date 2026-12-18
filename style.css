@@ -1057,7 +1057,7 @@ button.primary:disabled {
   max-width: 100%;
 }
 
-/* Options take the room left beside Format (the backs hint wraps in it),
+/* Options take the room left beside Format,
    and only go below it on narrow screens */
 .print-group + .print-group {
   flex: 1 1 14rem;
@@ -1099,13 +1099,6 @@ label.check input {
   cursor: pointer;
 }
 
-.print-hint {
-  color: var(--muted);
-  font-size: 0.85rem;
-  margin: -0.2rem 0 0 1.5rem;
-  max-width: 26rem;
-}
-
 /* Same size as the other boxes' buttons, at the bottom, centered */
 .print-body #generate-btn {
   align-self: center;
@@ -1115,10 +1108,6 @@ label.check input {
 
   .print-format {
     grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .print-hint {
-    margin-left: 0;
   }
 }
 

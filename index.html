@@ -197,8 +197,10 @@
                   <input type="checkbox" id="print-backs">
                   <span data-i18n="print.backs">Card backs</span>
                 </label>
-                <p id="print-backs-hint" class="print-hint hidden" data-i18n="print.backs.hint">Each page of cards is followed
-                  by a page of backs: print double-sided, flipping on the long edge.</p>
+                <label id="dfc-wrap" class="check hidden" data-i18n-title="print.dfc.title">
+                  <input type="checkbox" id="print-dfc" checked>
+                  <span data-i18n="print.dfc">Both faces of double-faced cards</span>
+                </label>
               </div>
             </div>
           </div>
@@ -281,18 +283,6 @@
     </form>
   </dialog>
 
-  <dialog id="dfc-dialog">
-    <form method="dialog" class="dialog-close-form">
-      <button value="cancel" class="dialog-close" data-i18n-title="dlg.close"
-        data-i18n-aria="dlg.close">✕</button>
-    </form>
-    <h3 data-i18n="dlg.dfc.title">Double-sided cards</h3>
-    <p id="dfc-text"></p>
-    <form method="dialog" class="dialog-buttons">
-      <button value="both" class="primary" autofocus data-i18n="dlg.dfc.both">Front + back</button>
-      <button value="front" class="primary secondary" data-i18n="dlg.dfc.front">Front only</button>
-    </form>
-  </dialog>
 
   <footer>
     <p data-i18n-html="footer">Card data and images courtesy of <a href="https://scryfall.com" target="_blank"
