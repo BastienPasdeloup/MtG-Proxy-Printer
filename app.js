@@ -212,7 +212,7 @@ async function loadPrecon(fileName) {
     });
     if (tr.ok) {
       for (const card of (await tr.json()).data || []) {
-        entries.push({ name: card.name, qty: 1, section: "tokens", card, manual: true,
+        entries.push({ name: card.name, qty: 1, section: "tokens", card, manual: true, deckToken: true,
           print: { set: card.set, cn: card.collector_number } });
       }
     }
@@ -2026,7 +2026,7 @@ async function buildCardEntry(englishCard, lang, loc, eng, prefPrint, versionMod
     .sort((a, b) => (a.released_at || "").localeCompare(b.released_at || ""));
 
   // Default print selection. The user's preferred versions come first
-  // (setPrefs.mode, see preferredPrint): a printing of that kind, in the
+  // (setPrefs.criteria, see preferredPrint): a printing of that kind, in the
   // chosen language if there is one, else in English. Then, with a deck-page
   // printing (Archidekt, CubeCobra, a precon, or a pasted Moxfield / Arena
   // export):
@@ -2085,8 +2085,9 @@ async function buildCardEntry(englishCard, lang, loc, eng, prefPrint, versionMod
   return entry;
 }
 
-// The printing asked for by the "Preferred versions" choice, or null when
-// the card has none of that kind (it then gets the default choice). Tokens
+// The printing asked for by the "Preferred versions" criteria, tried in the
+// user's order (the first one the card has a printing for wins), or null
+// when it has none of them (it then gets the fallback choice). Tokens
 // only follow specific sets: their translation overlay is calibrated on the
 // modern token frame.
 // - oldframe: 1993 / 1997 frames (original cards and retro-frame reprints)
@@ -2097,7 +2098,14 @@ async function buildCardEntry(englishCard, lang, loc, eng, prefPrint, versionMod
 // - sets: the first of the chosen sets that printed it
 const OLD_FRAMES = new Set(["1993", "1997"]);
 function preferredPrint(englishCard, prints, lang, setPrefs, bestOf, inSets) {
-  const mode = setPrefs.mode;
+  for (const mode of setPrefs.criteria || []) {
+    const hit = criterionPrint(mode, englishCard, prints, lang, setPrefs, bestOf, inSets);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function criterionPrint(mode, englishCard, prints, lang, setPrefs, bestOf, inSets) {
   if (mode === "sets") return inSets(setPrefs.sets);
   if (TOKEN_LAYOUTS.has(englishCard.layout) || !prints.length) return null;
   const inLangFirst = (pool) =>
@@ -2351,6 +2359,10 @@ async function buildFaces(entry) {
 
 let failedEntries = []; // entries that failed in the last load, for the retry button
 let currentLang = "en";
+// What a bulk edit needs from the loaded deck: how it is ordered, its own
+// sets (a precon's) and the entries its board options left out
+let deckState = { sortByType: false, sets: [], extra: [] };
+let editMode = false; // a list is loaded: the options edit it as a whole
 
 // Deck-page display order: commanders first, then type groups as shown on
 // Moxfield, alphabetical within each group.
@@ -2404,8 +2416,8 @@ async function loadEntries(entries, lang, sortByType = false, deckSets = []) {
   setStatus(t("status.lookup"), 0.09);
   const englishMap = await findLocalizedBatch(oracleIds, "en");
 
-  const setPrefs = { mode: versionPref(), sets: preferredSetCodes, last: deckSets };
-  const versionMode = setPrefs.mode === "source" ? "source" : "language";
+  const setPrefs = { criteria: versionCriteria, sets: preferredSetCodes, last: deckSets };
+  const versionMode = fallbackPref();
   const total = entries.length;
   let done = 0;
   const failed = [];
@@ -2420,7 +2432,8 @@ async function loadEntries(entries, lang, sortByType = false, deckSets = []) {
         localizedMap.get(englishCard.oracle_id), englishMap.get(englishCard.oracle_id),
         entry.print, versionMode, setPrefs);
       cards.push({ name: entry.name, qty: entry.qty, section: entry.section,
-        helper: entry.helper, manual: entry.manual, ...built });
+        helper: entry.helper, manual: entry.manual, deckToken: entry.deckToken,
+        deckPrint: entry.print, ...built });
     } catch (e) {
       console.error(`Failed to build ${entry.name}:`, e);
       failed.push(entry);
@@ -2608,44 +2621,93 @@ async function onLoadCards() {
         deckTitle = t("deck.custom");
         currentLang = $("language").value;
         emptyDeck = true;
+        deckState = { sortByType: false, sets: [], extra: [] };
         renderGrid();
+        setEditMode(true);
       }
       return;
     }
     emptyDeck = false;
     deckTitle = deck.title;
 
-    let entries = deck.entries;
-    if ($("include-tokens").value === "no") {
-      entries = entries.filter((e) => e.section !== "tokens"); // a precon's own tokens
-    }
-    if ($("include-sideboard").value === "no") {
-      entries = entries.filter((e) => e.section !== "sideboard");
-    }
-    if ($("include-maybeboard").value === "no") {
-      entries = entries.filter((e) => e.section !== "maybeboard");
-    }
-
-    // Merge duplicates by name across all boards: a card can appear in both
-    // the main deck and the sideboard — print the total number of copies.
-    const merged = new Map();
-    for (const e of entries) {
-      const key = e.name.toLowerCase();
-      if (merged.has(key)) merged.get(key).qty += e.qty;
-      else merged.set(key, { ...e });
-    }
-    entries = [...merged.values()];
-
+    const off = boardFilter();
+    deckState = { sortByType: !!deck.sortByType, sets: deck.sets || [],
+      extra: deck.entries.filter(off) };
     currentLang = $("language").value;
-    failedEntries = await loadEntries(entries, currentLang, !!deck.sortByType, deck.sets);
+    failedEntries = await loadEntries(mergeEntries(deck.entries.filter((e) => !off(e))),
+      currentLang, deckState.sortByType, deckState.sets);
+    await loadDeckTokens();
 
-    if ($("include-tokens").value === "yes") {
-      const tokenEntries = await collectTokenEntries(cards.map((c) => c.english));
-      if (tokenEntries.length) {
-        failedEntries.push(...await loadEntries(tokenEntries, currentLang, false, deck.sets));
-      }
-    }
+    reportLoadResult();
+    if (cards.length) setEditMode(true);
+  } catch (e) {
+    console.error(e);
+    setStatus(t("status.error", { msg: e.message }), 1, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
 
+// Entries the board options leave out: the sideboard, the "Considering"
+// board, and a precon's own tokens when tokens are excluded (tokens added by
+// hand always stay)
+function boardFilter() {
+  const want = (id) => $(id).value === "yes";
+  const keep = { sideboard: want("include-sideboard"), maybeboard: want("include-maybeboard"),
+    tokens: want("include-tokens") };
+  return (e) => e.section === "tokens" ? !!e.deckToken && !keep.tokens
+    : (e.section === "sideboard" || e.section === "maybeboard") && !keep[e.section];
+}
+
+// Merge duplicates by name across all boards: a card can appear in both the
+// main deck and the sideboard — print the total number of copies.
+function mergeEntries(entries) {
+  const merged = new Map();
+  for (const e of entries) {
+    const key = `${e.section === "tokens" ? "token" : "card"}|${e.name.toLowerCase()}`;
+    if (merged.has(key)) merged.get(key).qty += e.qty;
+    else merged.set(key, { ...e });
+  }
+  return [...merged.values()];
+}
+
+// Tokens, emblems and game aids created by the cards in the list, when
+// tokens are included
+async function loadDeckTokens() {
+  if ($("include-tokens").value !== "yes") return;
+  const tokenEntries = await collectTokenEntries(cards.map((c) => c.english));
+  if (tokenEntries.length) {
+    failedEntries.push(...await loadEntries(tokenEntries, currentLang, false, deckState.sets));
+  }
+}
+
+// Bulk edit: the loaded list is built again with the current options
+// (language, translator, preferred versions, boards, tokens). It starts from
+// the list as it is now — cards added, removed or recounted by hand are
+// kept — with each card's deck-page printing; boards switched off move to
+// deckState.extra and come back from there when switched on again. Tokens
+// found from the cards are collected again; tokens added by hand stay.
+async function onApplyBulk() {
+  const btn = $("load-btn");
+  btn.disabled = true;
+  $("retry-btn").classList.add("hidden");
+  try {
+    const current = cards
+      .filter((c) => c.section !== "tokens" || c.manual)
+      .map((c) => ({ name: c.name, qty: c.qty, section: c.section, card: c.english,
+        print: c.deckPrint, helper: c.helper, manual: c.manual, deckToken: c.deckToken }))
+      .concat(failedEntries);
+    const off = boardFilter();
+    const back = deckState.extra.filter((e) => !off(e));
+    deckState.extra = [...deckState.extra.filter(off), ...current.filter(off)];
+    const entries = mergeEntries([...current.filter((e) => !off(e)), ...back]);
+
+    $("deck-section").classList.add("hidden");
+    cards = [];
+    failedEntries = [];
+    currentLang = $("language").value;
+    failedEntries = await loadEntries(entries, currentLang, deckState.sortByType, deckState.sets);
+    await loadDeckTokens();
     reportLoadResult();
   } catch (e) {
     console.error(e);
@@ -2653,6 +2715,40 @@ async function onLoadCards() {
   } finally {
     btn.disabled = false;
   }
+}
+
+// Start page (choose a source, load) vs. bulk edit of the loaded list: the
+// source is hidden and the options and button act on the list instead.
+function setEditMode(on) {
+  editMode = on;
+  $("source-row").classList.toggle("hidden", on);
+  $("bulk-head").classList.toggle("hidden", !on);
+  const btn = $("load-btn");
+  btn.dataset.i18n = on ? "btn.apply" : "btn.load";
+  btn.textContent = t(btn.dataset.i18n);
+}
+
+// The site title leads back to the start page (after confirming, since the
+// loaded list is dropped; what was entered in the source tab stays).
+async function goHome() {
+  if (editMode) {
+    const dlg = $("home-dialog");
+    const ok = await new Promise((resolve) => {
+      dlg.addEventListener("close", () => resolve(dlg.returnValue === "home"), { once: true });
+      dlg.showModal();
+    });
+    if (!ok) return;
+  }
+  cards = [];
+  failedEntries = [];
+  emptyDeck = false;
+  deckState = { sortByType: false, sets: [], extra: [] };
+  $("deck-section").classList.add("hidden");
+  $("retry-btn").classList.add("hidden");
+  hideStatus();
+  setEditMode(false);
+  updateOptionalControls();
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 async function onRetryFailed() {
@@ -3478,7 +3574,7 @@ async function addCustomCard(name, qty = 1, { card = null, section = "mainboard"
   // A card typed by name follows the preferred versions; one picked from its
   // thumbnail keeps that printing
   const built = await buildCardEntry(englishCard, lang, loc, eng, prefPrint, "language",
-    card ? {} : { mode: versionPref(), sets: preferredSetCodes });
+    card ? {} : { criteria: versionCriteria, sets: preferredSetCodes });
 
   // Card already in the list: add a SECOND entry only if we can give it a
   // printing different from every copy already present (so the two show
@@ -3776,7 +3872,12 @@ async function onGeneratePdf() {
  * Wire up
  * ---------------------------------------------------------- */
 
-$("load-btn").addEventListener("click", onLoadCards);
+$("load-btn").addEventListener("click", () => (editMode ? onApplyBulk() : onLoadCards()));
+$("home-link").addEventListener("click", (e) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // new tab / window
+  e.preventDefault();
+  goHome();
+});
 $("retry-btn").addEventListener("click", onRetryFailed);
 $("generate-btn").addEventListener("click", onGeneratePdf);
 
@@ -3956,7 +4057,7 @@ async function renderPrecons() {
 // - the translator and the version preference only matter when the cards are
 //   not kept in English (in English the deck page's own printing is used, so
 //   there is no version to prefer and nothing to translate),
-// - "As on the deck page" (preferred versions) needs a source that gives the
+// - "As on the deck page" (preferred versions' fallback) needs a source that gives the
 //   printing of each card (Archidekt, CubeCobra, a precon, or a pasted
 //   Moxfield / Arena export) and a card language other than English (in
 //   English it is the default choice),
@@ -3973,11 +4074,7 @@ function updateOptionalControls() {
   $("translator-wrap").classList.toggle("hidden", !translating);
   const sel = $("preferred-version");
   sel.querySelector('option[value="source"]').hidden = !(rich && translating);
-  sel.value = versionPref();
-  const mode = sel.value;
-  $("version-extra").classList.toggle("hidden", ["language", "source"].includes(mode));
-  $("prefset-wrap").classList.toggle("hidden", mode !== "sets");
-  if (mode === "sets") fillSetSuggestions();
+  sel.value = fallbackPref();
   $("sideboard-wrap").classList.toggle("hidden", !deckBoards?.sideboard);
   $("maybeboard-wrap").classList.toggle("hidden", !deckBoards?.maybeboard);
 }
@@ -4034,19 +4131,97 @@ $("deck-text").addEventListener("input", () => { updateOptionalControls(); refre
 $("precon-search").addEventListener("input", renderPrecons);
 $("precon-type").addEventListener("change", renderPrecons);
 
-// Preferred versions (see preferredPrint), remembered in the browser. The
-// stored choice stays "source" while that option is unavailable, so it
+// Preferred versions: criteria tried in order (see preferredPrint), then a
+// fallback ("language": fewest translations, or "source": as on the deck
+// page). Both are remembered in the browser, the fallback per source tab:
+// Moxfield exports are copied for their printings, so that tab starts on
+// "source". A stored "source" stays while that option is unavailable, and
 // comes back with a deck that gives printings.
-let storedVersionPref = "language";
-try { storedVersionPref = localStorage.getItem("mtg-proxy-version") || "language"; } catch { /* private mode */ }
-function versionPref() {
-  const opt = $("preferred-version").querySelector(`option[value="${storedVersionPref}"]`);
-  return opt && !opt.hidden ? storedVersionPref : "language";
+const CRITERIA = ["oldframe", "fullart", "altart", "first", "recent", "sets"];
+let versionCriteria = [];
+try {
+  const stored = JSON.parse(localStorage.getItem("mtg-proxy-criteria") || "[]");
+  if (Array.isArray(stored)) versionCriteria = stored.filter((c) => CRITERIA.includes(c));
+} catch { /* private mode or bad value */ }
+
+const fallbackKey = () => `mtg-proxy-fallback-${deckSource}`;
+function storedFallback() {
+  let v = null;
+  try { v = localStorage.getItem(fallbackKey()); } catch { /* private mode */ }
+  return v || (deckSource === "moxfield" ? "source" : "language");
+}
+function fallbackPref() {
+  const want = storedFallback();
+  const opt = $("preferred-version").querySelector(`option[value="${want}"]`);
+  return opt && !opt.hidden ? want : "language";
 }
 $("preferred-version").addEventListener("change", (e) => {
-  storedVersionPref = e.target.value;
-  try { localStorage.setItem("mtg-proxy-version", storedVersionPref); } catch { /* private mode */ }
-  updateOptionalControls();
+  try { localStorage.setItem(fallbackKey(), e.target.value); } catch { /* private mode */ }
+});
+
+function saveCriteria() {
+  try { localStorage.setItem("mtg-proxy-criteria", JSON.stringify(versionCriteria)); } catch { /* private mode */ }
+}
+
+// Chips in priority order, reordered by dragging one onto another. Used for
+// the criteria and for the specific sets.
+function chipList(container, items, labelOf, titleOf, onChange) {
+  let dragged = null;
+  container.replaceChildren(...items.map((item, i) => {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.draggable = items.length > 1;
+    chip.title = [titleOf(item), items.length > 1 ? t("chip.drag") : ""].filter(Boolean).join(" · ");
+    const label = document.createElement("span");
+    label.textContent = items.length > 1 ? `${i + 1}. ${labelOf(item)}` : labelOf(item);
+    const del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "✕";
+    del.setAttribute("aria-label", t("prefsets.remove", { set: titleOf(item) || labelOf(item) }));
+    del.addEventListener("click", () => onChange(items.filter((x) => x !== item)));
+    chip.addEventListener("dragstart", (e) => {
+      dragged = item;
+      e.dataTransfer.effectAllowed = "move";
+      chip.classList.add("dragging");
+    });
+    chip.addEventListener("dragend", () => chip.classList.remove("dragging"));
+    chip.addEventListener("dragover", (e) => { if (dragged !== null) e.preventDefault(); });
+    chip.addEventListener("drop", (e) => {
+      e.preventDefault();
+      if (dragged === null || dragged === item) return;
+      const next = items.filter((x) => x !== dragged);
+      next.splice(next.indexOf(item) + (items.indexOf(dragged) < i ? 1 : 0), 0, dragged);
+      dragged = null;
+      onChange(next);
+    });
+    chip.append(label, del);
+    return chip;
+  }));
+}
+
+function renderCriteria() {
+  const name = (c) => t(`opt.version.${c}`).replace(/…$/, "");
+  chipList($("criteria-chips"), versionCriteria, name, () => "", (next) => {
+    versionCriteria = next;
+    saveCriteria();
+    renderCriteria();
+  });
+  const add = $("criteria-add");
+  for (const opt of add.options) if (opt.value) opt.hidden = versionCriteria.includes(opt.value);
+  add.value = "";
+  add.classList.toggle("hidden", versionCriteria.length === CRITERIA.length);
+  $("criteria-else").classList.toggle("hidden", !versionCriteria.length);
+  const sets = versionCriteria.includes("sets");
+  $("prefset-wrap").classList.toggle("hidden", !sets);
+  if (sets) fillSetSuggestions();
+}
+$("criteria-add").addEventListener("change", (e) => {
+  const c = e.target.value;
+  if (!c || versionCriteria.includes(c)) return;
+  versionCriteria = [...versionCriteria, c];
+  saveCriteria();
+  renderCriteria();
+  if (c === "sets") $("prefset-input").focus();
 });
 
 // Specific sets: Scryfall set codes in priority order, picked by name or
@@ -4063,24 +4238,12 @@ function savePreferredSets() {
 }
 
 function renderPreferredSets() {
-  $("prefset-chips").replaceChildren(...preferredSetCodes.map((code) => {
-    const chip = document.createElement("span");
-    chip.className = "prefset-chip";
-    chip.title = setsByCode.get(code) || "";
-    const label = document.createElement("span");
-    label.textContent = code.toUpperCase();
-    const del = document.createElement("button");
-    del.type = "button";
-    del.textContent = "✕";
-    del.setAttribute("aria-label", t("prefsets.remove", { set: setsByCode.get(code) || code.toUpperCase() }));
-    del.addEventListener("click", () => {
-      preferredSetCodes = preferredSetCodes.filter((c) => c !== code);
+  chipList($("prefset-chips"), preferredSetCodes, (code) => code.toUpperCase(),
+    (code) => setsByCode.get(code) || "", (next) => {
+      preferredSetCodes = next;
       savePreferredSets();
       renderPreferredSets();
     });
-    chip.append(label, del);
-    return chip;
-  }));
 }
 
 // Suggestions: every paper set, newest first, as "Name (CODE)"
@@ -4113,6 +4276,7 @@ $("prefset-input").addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); addPreferredSet(true); }
 });
 renderPreferredSets();
+renderCriteria();
 
 // Source tabs: click, or arrow keys between tabs (one tab stop for the group)
 const sourceTabs = [...document.querySelectorAll(".source-tab")];
@@ -4150,6 +4314,7 @@ syncCardLang();
 document.addEventListener("uilangchange", () => {
   showSource();
   renderPreferredSets();
+  renderCriteria();
   syncCardLang();
   if (cards.length || emptyDeck) renderGrid();
 });

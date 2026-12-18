@@ -40,13 +40,19 @@
     </a>
   </nav>
   <header>
-    <h1>🃏 MtG Proxy Printer</h1>
+    <h1><a href="./" id="home-link" data-i18n-title="home.title" title="Back to the start">🃏 MtG Proxy Printer</a></h1>
     <p class="subtitle" data-i18n="header.subtitle">Load a decklist, pick a language, print proxies (9 per page)</p>
   </header>
 
   <main>
     <section class="panel" id="controls">
-      <div class="control-row">
+      <!-- Once a list is loaded the source is hidden: the options below then
+           edit the whole loaded list (bulk edit) -->
+      <div id="bulk-head" class="hidden">
+        <h2 data-i18n="bulk.title">Edit the whole list</h2>
+        <p class="field-hint" data-i18n="bulk.note">These options apply to every loaded card. Versions and texts chosen card by card are worked out again.</p>
+      </div>
+      <div class="control-row" id="source-row">
         <span class="field-label" id="source-label" data-i18n="source.label">Decklist source</span>
         <div class="source-tabs" role="tablist" aria-labelledby="source-label">
           <button type="button" class="source-tab" role="tab" data-source="archidekt" aria-controls="source-panel">Archidekt</button>
@@ -102,11 +108,14 @@
             <option value="mymemory" data-i18n="opt.mymemory" data-stars="★★☆|★☆☆">MyMemory</option>
           </select>
         </div>
-        <div id="version-wrap">
-          <label for="preferred-version" data-i18n="ctrl.version">Preferred versions</label>
-          <select id="preferred-version">
-            <option value="language" data-i18n="opt.version.language">Default (in the card language when possible)</option>
-            <option value="source" data-i18n="opt.version.source">As on the deck page (same artworks, more translated cards)</option>
+      </div>
+      <div class="control-row" id="version-row">
+        <label for="criteria-add" data-i18n="ctrl.version">Preferred versions</label>
+        <!-- Criteria tried in order, then the fallback choice -->
+        <div class="criteria-line">
+          <span id="criteria-chips" class="chip-list"></span>
+          <select id="criteria-add">
+            <option value="" data-i18n="ctrl.version.add">+ Add a criterion…</option>
             <option value="oldframe" data-i18n="opt.version.oldframe">Old frame / retro frame</option>
             <option value="fullart" data-i18n="opt.version.fullart">Full art (or borderless)</option>
             <option value="altart" data-i18n="opt.version.altart">Alternate art</option>
@@ -114,19 +123,21 @@
             <option value="recent" data-i18n="opt.version.recent">Most recent printing</option>
             <option value="sets" data-i18n="opt.version.sets">Specific sets…</option>
           </select>
+          <span id="criteria-else" class="criteria-else hidden" data-i18n="ctrl.version.else">otherwise</span>
+          <select id="preferred-version">
+            <option value="language" data-i18n="opt.version.language">Fewest translations (favors scans available in the chosen language)</option>
+            <option value="source" data-i18n="opt.version.source">As on the deck page (same artworks, more translated cards)</option>
+          </select>
         </div>
-      </div>
-      <div id="version-extra" class="control-row hidden">
         <div id="prefset-wrap" class="hidden">
           <label for="prefset-input" data-i18n="ctrl.prefsets">Sets, in order of priority</label>
           <div class="prefset-box">
-            <span id="prefset-chips" class="prefset-chips"></span>
+            <span id="prefset-chips" class="chip-list"></span>
             <input id="prefset-input" list="prefset-list" autocomplete="off"
               data-i18n-placeholder="ctrl.prefsets.placeholder" placeholder="Add a set (name or code)…">
             <datalist id="prefset-list"></datalist>
           </div>
         </div>
-        <p class="field-hint" data-i18n="ctrl.prefsets.hint">Each card that has such a printing takes it, in the card language when it exists (otherwise in English, translated). Other cards keep the default choice.</p>
       </div>
       <div class="control-row inline">
         <div id="tokens-wrap">
@@ -233,6 +244,19 @@
       Start with an empty deck and add cards one by one?</p>
     <form method="dialog" class="dialog-buttons">
       <button value="start" class="primary" autofocus data-i18n="dlg.empty.start">Start empty deck</button>
+      <button value="cancel" class="primary secondary" data-i18n="dlg.cancel">Cancel</button>
+    </form>
+  </dialog>
+
+  <dialog id="home-dialog">
+    <form method="dialog" class="dialog-close-form">
+      <button value="cancel" class="dialog-close" data-i18n-title="dlg.close"
+        data-i18n-aria="dlg.close">✕</button>
+    </form>
+    <h3 data-i18n="dlg.home.title">Back to the start?</h3>
+    <p data-i18n="dlg.home.body">The loaded list will be dropped (the decklist you entered is kept).</p>
+    <form method="dialog" class="dialog-buttons">
+      <button value="home" class="primary" autofocus data-i18n="home.title">Back to the start</button>
       <button value="cancel" class="primary secondary" data-i18n="dlg.cancel">Cancel</button>
     </form>
   </dialog>

@@ -125,6 +125,24 @@ header h1 {
   letter-spacing: 0.02em;
 }
 
+header h1 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+header h1 a:hover {
+  color: var(--accent);
+}
+
+#bulk-head {
+  margin-bottom: 1rem;
+}
+
+#bulk-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
 .subtitle {
   color: var(--muted);
   margin: 0.4rem 0 0;
@@ -156,6 +174,16 @@ main > :last-child {
 
 .control-row:last-child {
   margin-bottom: 0;
+}
+
+/* Long option texts (translator, versions) must not overflow narrow screens */
+.control-row select {
+  max-width: 100%;
+}
+
+.control-row.inline > div {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .control-row.inline {
@@ -384,7 +412,9 @@ summary {
   padding: 0.45rem 0.7rem;
 }
 
-/* Preferred sets: chips in priority order, then the input to add one */
+/* Preferred versions: criteria chips in priority order, the menu to add
+   one, then the fallback; the specific sets field below works the same */
+.criteria-line,
 .prefset-box {
   display: flex;
   flex-wrap: wrap;
@@ -392,11 +422,26 @@ summary {
   gap: 0.4rem;
 }
 
-.prefset-chips {
+#preferred-version {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.criteria-else {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+#prefset-wrap {
+  margin-top: 0.7rem;
+}
+
+.chip-list {
   display: contents;
 }
 
-.prefset-chip {
+.chip {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
@@ -408,7 +453,15 @@ summary {
   font-weight: 600;
 }
 
-.prefset-chip button {
+.chip[draggable="true"] {
+  cursor: grab;
+}
+
+.chip.dragging {
+  opacity: 0.4;
+}
+
+.chip button {
   background: none;
   border: none;
   color: var(--muted);
@@ -418,7 +471,7 @@ summary {
   cursor: pointer;
 }
 
-.prefset-chip button:hover {
+.chip button:hover {
   color: var(--danger);
 }
 

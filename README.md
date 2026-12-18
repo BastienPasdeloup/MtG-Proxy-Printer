@@ -36,8 +36,8 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    deck page, and is grouped by card type like one. Foil / etched markers (`*F*`, `*E*`) are
    ignored, Moxfield's "Front / Back" double-faced names are read as `Front // Back`, and
    `SIDEBOARD:` / `MAYBEBOARD:` headers fill the sideboard and "Considering" boards. With a card
-   language other than English, **Preferred versions** set to *As on the deck page* keeps exactly
-   those printings. With the active tab's field empty, **Load Cards** offers to start an empty
+   language other than English, the Moxfield tab starts on *As on the deck page* (see **Preferred
+   versions**), which keeps exactly those printings. With the active tab's field empty, **Load Cards** offers to start an empty
    deck built card by card with the "+" tile.
 2. Pick a **card language** (it starts on the interface language, see below), the **preferred
    versions**, and choose whether to
@@ -57,25 +57,40 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    background — that same read is reused by **Load Cards**, so nothing is fetched twice. Until then
    (and with nothing entered) only **Tokens** is offered, which is always available since tokens are
    not a board of the deck but are created by its own cards.
-   **Preferred versions** picks the printings in bulk (the choice is remembered in the browser):
-   - *Default*: the most classic-looking printing in the card language, or, for a deck that gives
-     each card's printing, that printing when it exists in the card language, else a printing in
-     that language, else the deck's printing in English with the translation overlay;
-   - *As on the deck page* (Archidekt, CubeCobra, precons, pasted Moxfield / Arena exports, with a
-     card language other than English): exactly the deck page's printings, translated by overlay
-     when they were never printed in the card language (same artworks, more overlays);
-   - *Old frame / retro frame* (1993 and 1997 frames, original cards and retro reprints), *Full
-     art* (full-art or borderless), *Alternate art* (an illustration other than the one most of
-     the card's printings use), *First printing*, *Most recent printing* (released ones only);
-   - *Specific sets…*: a field to add sets by name or code (suggestions from Scryfall's set list),
-     in priority order; each card takes its printing from the first of them that printed it.
-   With these last choices, a card takes such a printing when it has one — in the card language
-   when it exists there, else in English with the translation overlay — before the deck page's
-   own printing; cards with none keep the default choice. Tokens only follow *Specific sets* (the
-   token translation overlay is calibrated on the modern token frame). Cards added later with the
-   "+" tile follow the choice too, unless picked from a thumbnail.
+   **Preferred versions**, on its own row under the language, picks the printings in bulk: a
+   sequence of criteria, tried in order for each card, then a fallback. Criteria are added from
+   the *+ Add a criterion…* menu, removed with their ✕ and reordered by dragging one chip onto
+   another; all of it is remembered in the browser.
+   - Criteria: *Old frame / retro frame* (1993 and 1997 frames, original cards and retro
+     reprints), *Full art* (full-art or borderless), *Alternate art* (an illustration other than
+     the one most of the card's printings use), *First printing*, *Most recent printing*
+     (released ones only), and *Specific sets*, which opens a field to add sets by name or code
+     (suggestions from Scryfall's set list), themselves in priority order (draggable too).
+     A card takes its printing from the first criterion it has one for — in the card language
+     when it exists there, else in English with the translation overlay — so *Old frame* then
+     *Full art* then *Specific sets* gives old-frame cards where they exist, else full-art ones,
+     else the chosen sets. Criteria come before the deck page's own printing. Tokens only follow
+     *Specific sets* (the token translation overlay is calibrated on the modern token frame).
+     Cards added later with the "+" tile follow them too, unless picked from a thumbnail.
+   - Fallback, for cards no criterion matched: *Fewest translations* (default: the most
+     classic-looking printing in the card language, or, for a deck that gives each card's
+     printing, that printing when it exists in the card language, else a printing in that
+     language, else the deck's printing in English with the translation overlay), or *As on the
+     deck page* (Archidekt, CubeCobra, precons, pasted Moxfield / Arena exports, with a card
+     language other than English: exactly the deck page's printings, translated by overlay when
+     they were never printed in the card language). The fallback is remembered per source tab;
+     the Moxfield tab starts on *As on the deck page*, the others on *Fewest translations*.
    The **Translator** dropdown only appears when the card language is not English.
 3. Click **Load Cards** — card images are fetched from [Scryfall](https://scryfall.com) in the chosen language.
+   Once a list is loaded, the source tabs give way to **Edit the whole list**: the same options
+   (card language, translator, preferred versions, tokens, sideboard, "Considering") now apply
+   to the loaded list, with **Update the list** instead of **Load Cards**. The list is rebuilt
+   from its current state — cards added, removed or recounted by hand are kept, each card goes
+   back to its deck-page printing before the options apply, boards switched off can be switched
+   back on, tokens found from the cards are collected again (tokens added by hand stay) — so
+   printings and translated texts picked card by card are worked out again. Clicking the site
+   title goes back to the start page (after a confirmation, since the loaded list is dropped;
+   what was entered in the source tab stays).
    A **+** tile at the end of the grid lets you add extra cards by name (with autocompletion),
    typed in English or in the card language: suggestions mix both (localized names show their
    English name alongside), and a localized name resolves to its card ("Foudre" → Lightning Bolt).
