@@ -571,11 +571,6 @@ button.primary:disabled {
   cursor: not-allowed;
 }
 
-button.primary.big {
-  padding: 0.8rem 2.2rem;
-  font-size: 1.1rem;
-}
-
 .status {
   margin-top: 1rem;
 }
@@ -1041,32 +1036,46 @@ button.primary.big {
   gap: 1.2rem;
 }
 
-/* Two columns: labels, then their dropdowns; checkboxes and the hint span both */
+/* Two titled columns: Format (labels, then their dropdowns) and Options
+   (one checkbox per line, as in the deck box) */
 .print-options {
-  display: grid;
-  justify-content: start; /* labels, then menus right beside them */
-  grid-template-columns: auto minmax(0, max-content);
-  align-items: center;
-  gap: 0.6rem 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem 3rem;
   min-width: 0;
 }
 
-.print-options > label:not(.check) {
+.print-group {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Options take the room left beside Format (the backs hint wraps in it),
+   and only go below it on narrow screens */
+.print-group + .print-group {
+  flex: 1 1 14rem;
+}
+
+.print-format {
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content);
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  margin-top: 0.3rem;
+}
+
+.print-format > label {
   margin: 0;
   font-size: 0.95rem;
   color: var(--text);
 }
 
-.print-options select {
+.print-format select {
   padding: 0.3rem 0.5rem;
   font-size: 0.9rem;
   max-width: 100%;
   cursor: pointer;
-}
-
-.print-options > label.check,
-.print-options > .print-hint {
-  grid-column: 1 / -1;
 }
 
 label.check {
@@ -1091,27 +1100,22 @@ label.check input {
   color: var(--muted);
   font-size: 0.85rem;
   margin: -0.2rem 0 0 1.5rem;
-  max-width: 520px;
+  max-width: 26rem;
 }
 
-/* The button gets the whole room right of the options and sits centered in
-   it; equal side margins keep it clear of them without shifting the center */
+/* Same size as the other boxes' buttons, at the bottom, centered */
 .print-body #generate-btn {
   align-self: center;
 }
 
 @media (max-width: 640px) {
 
-  .print-options {
+  .print-format {
     grid-template-columns: auto minmax(0, 1fr);
   }
 
   .print-hint {
     margin-left: 0;
-  }
-
-  .print-body #generate-btn {
-    align-self: stretch;
   }
 }
 

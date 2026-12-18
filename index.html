@@ -169,29 +169,40 @@
       <div class="print-panel">
         <h3 data-i18n="print.heading">Print settings</h3>
         <div class="print-body">
+          <!-- Format (paper, card size) and Options (checkboxes), side by side -->
           <div class="print-options">
-            <label for="print-paper" data-i18n="print.paper" data-i18n-title="print.paper.title">Paper</label>
-            <select id="print-paper">
-              <option value="a4" selected>A4</option>
-              <option value="letter" data-i18n="print.paper.letter">US Letter</option>
-            </select>
-            <label for="print-size" data-i18n="print.size" data-i18n-title="print.size.title">Card size</label>
-            <select id="print-size">
-              <option value="sleeve" selected data-i18n="print.size.sleeve">62 × 87 mm (if using perfect fit sleeves)</option>
-              <option value="card" data-i18n="print.size.card">63 × 88 mm (Magic card size)</option>
-            </select>
-            <label class="check" data-i18n-title="print.cutlines.title">
-              <input type="checkbox" id="print-cutlines" checked>
-              <span data-i18n="print.cutlines">Cut lines</span>
-            </label>
-            <label class="check" data-i18n-title="print.backs.title">
-              <input type="checkbox" id="print-backs">
-              <span data-i18n="print.backs">Card backs</span>
-            </label>
-            <p id="print-backs-hint" class="print-hint hidden" data-i18n="print.backs.hint">Each page of cards is followed
-              by a page of backs: print double-sided, flipping on the long edge.</p>
+            <div class="print-group">
+              <span class="field-label" data-i18n="print.format">Format</span>
+              <div class="print-format">
+                <label for="print-paper" data-i18n="print.paper" data-i18n-title="print.paper.title">Paper</label>
+                <select id="print-paper">
+                  <option value="a4" selected>A4</option>
+                  <option value="letter" data-i18n="print.paper.letter">US Letter</option>
+                </select>
+                <label for="print-size" data-i18n="print.size" data-i18n-title="print.size.title">Card size</label>
+                <select id="print-size">
+                  <option value="sleeve" selected data-i18n="print.size.sleeve">62 × 87 mm (if using perfect fit sleeves)</option>
+                  <option value="card" data-i18n="print.size.card">63 × 88 mm (Magic card size)</option>
+                </select>
+              </div>
+            </div>
+            <div class="print-group">
+              <span class="field-label" data-i18n="print.options">Options</span>
+              <div class="include-checks">
+                <label class="check" data-i18n-title="print.cutlines.title">
+                  <input type="checkbox" id="print-cutlines" checked>
+                  <span data-i18n="print.cutlines">Cut lines</span>
+                </label>
+                <label class="check" data-i18n-title="print.backs.title">
+                  <input type="checkbox" id="print-backs">
+                  <span data-i18n="print.backs">Card backs</span>
+                </label>
+                <p id="print-backs-hint" class="print-hint hidden" data-i18n="print.backs.hint">Each page of cards is followed
+                  by a page of backs: print double-sided, flipping on the long edge.</p>
+              </div>
+            </div>
           </div>
-          <button id="generate-btn" class="primary big" data-i18n="btn.generate">Generate Proxies (PDF)</button>
+          <button id="generate-btn" class="primary" data-i18n="btn.generate">Generate Proxies (PDF)</button>
         </div>
       </div>
     </section>
