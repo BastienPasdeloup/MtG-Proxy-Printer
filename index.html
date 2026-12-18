@@ -121,22 +121,13 @@
             <option value="altart" data-i18n="opt.version.altart">Alternate art</option>
             <option value="first" data-i18n="opt.version.first">First printing</option>
             <option value="recent" data-i18n="opt.version.recent">Most recent printing</option>
-            <option value="sets" data-i18n="opt.version.sets">Specific sets…</option>
+            <option value="sets" data-i18n="opt.version.sets">A specific set…</option>
           </select>
           <span id="criteria-else" class="criteria-else hidden" data-i18n="ctrl.version.else">otherwise</span>
           <select id="preferred-version">
             <option value="language" data-i18n="opt.version.language">Fewest translations (favors scans available in the chosen language)</option>
             <option value="source" data-i18n="opt.version.source">As on the deck page (same artworks, more translated cards)</option>
           </select>
-        </div>
-        <div id="prefset-wrap" class="hidden">
-          <label for="prefset-input" data-i18n="ctrl.prefsets">Sets, in order of priority</label>
-          <div class="prefset-box">
-            <span id="prefset-chips" class="chip-list"></span>
-            <input id="prefset-input" list="prefset-list" autocomplete="off"
-              data-i18n-placeholder="ctrl.prefsets.placeholder" placeholder="Add a set (name or code)…">
-            <datalist id="prefset-list"></datalist>
-          </div>
         </div>
       </div>
       <div class="control-row inline">
@@ -246,6 +237,17 @@
       <button value="start" class="primary" autofocus data-i18n="dlg.empty.start">Start empty deck</button>
       <button value="cancel" class="primary secondary" data-i18n="dlg.cancel">Cancel</button>
     </form>
+  </dialog>
+
+  <dialog id="set-dialog" class="set-dialog">
+    <form method="dialog" class="dialog-close-form">
+      <button value="cancel" class="dialog-close" data-i18n-title="dlg.close"
+        data-i18n-aria="dlg.close">✕</button>
+    </form>
+    <h3 data-i18n="setdlg.title">Choose a set</h3>
+    <input type="search" id="set-search" autocomplete="off" data-i18n-placeholder="setdlg.search"
+      placeholder="Set name or code…">
+    <ul id="set-results" class="set-results" role="listbox" aria-labelledby="set-search"></ul>
   </dialog>
 
   <dialog id="home-dialog">

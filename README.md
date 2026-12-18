@@ -64,14 +64,16 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    - Criteria: *Old frame / retro frame* (1993 and 1997 frames, original cards and retro
      reprints), *Full art* (full-art or borderless), *Alternate art* (an illustration other than
      the one most of the card's printings use), *First printing*, *Most recent printing*
-     (released ones only), and *Specific sets*, which opens a field to add sets by name or code
-     (suggestions from Scryfall's set list), themselves in priority order (draggable too).
+     (released ones only), and *A specific set…*, which opens a popup listing every paper set
+     (newest first, with its symbol, code and year; filtered by name or code as you type, Enter
+     picks the first match): the chosen set becomes a criterion of its own, so sets can be added
+     several times and placed anywhere among the other criteria.
      A card takes its printing from the first criterion it has one for — in the card language
      when it exists there, else in English with the translation overlay — so *Old frame* then
-     *Full art* then *Specific sets* gives old-frame cards where they exist, else full-art ones,
-     else the chosen sets. Criteria come before the deck page's own printing. Tokens only follow
-     *Specific sets* (the token translation overlay is calibrated on the modern token frame).
-     Cards added later with the "+" tile follow them too, unless picked from a thumbnail.
+     *Double Masters* then *Full art* gives old-frame cards where they exist, else their Double
+     Masters printing, else a full-art one. Criteria come before the deck page's own printing.
+     Tokens only follow set criteria (the token translation overlay is calibrated on the modern
+     token frame).
    - Fallback, for cards no criterion matched: *Fewest translations* (default: the most
      classic-looking printing in the card language, or, for a deck that gives each card's
      printing, that printing when it exists in the card language, else a printing in that
@@ -80,6 +82,12 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
      language other than English: exactly the deck page's printings, translated by overlay when
      they were never printed in the card language). The fallback is remembered per source tab;
      the Moxfield tab starts on *As on the deck page*, the others on *Fewest translations*.
+
+   The rules the list was built with (taken by **Load Cards** or **Update the list**) also pick
+   the printing of cards added later with the "+" tile — even if the controls were changed since
+   without updating — and a precon's own sets come after them, as for its cards. A second copy
+   of a card already in the list takes, among the printings not used yet, the one these rules
+   give, else the best-looking one left.
    The **Translator** dropdown only appears when the card language is not English.
 3. Click **Load Cards** — card images are fetched from [Scryfall](https://scryfall.com) in the chosen language.
    Once a list is loaded, the source tabs give way to **Edit the whole list**: the same options

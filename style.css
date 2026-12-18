@@ -433,10 +433,6 @@ summary {
   font-size: 0.9rem;
 }
 
-#prefset-wrap {
-  margin-top: 0.7rem;
-}
-
 .chip-list {
   display: contents;
 }
@@ -1127,6 +1123,73 @@ dialog {
   border-radius: 12px;
   padding: 1.5rem 2rem;
   max-width: 420px;
+}
+
+/* Set picker: search, then every paper set (newest first) */
+dialog.set-dialog {
+  width: min(560px, calc(100vw - 2rem));
+  max-width: none;
+}
+
+#set-search {
+  width: 100%;
+  margin-bottom: 0.6rem;
+}
+
+.set-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: min(60vh, 28rem);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.set-results li + li {
+  border-top: 1px solid var(--border);
+}
+
+.set-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  background: none;
+  border: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  padding: 0.45rem 0.7rem;
+  cursor: pointer;
+}
+
+.set-item:hover,
+.set-item:focus-visible {
+  background: var(--panel-2);
+  outline: none;
+}
+
+.set-item img {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: none;
+  filter: invert(1) opacity(0.85); /* Scryfall's icons are black */
+}
+
+.set-item .set-name {
+  flex: 1;
+}
+
+.set-item .set-meta {
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.set-results .precon-note {
+  list-style: none;
 }
 
 dialog::backdrop {

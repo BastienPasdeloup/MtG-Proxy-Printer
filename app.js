@@ -2095,7 +2095,7 @@ async function buildCardEntry(englishCard, lang, loc, eng, prefPrint, versionMod
 // - altart: an illustration other than the card's usual one (the one most
 //   of its printings use)
 // - first / recent: its first / latest paper printing
-// - sets: the first of the chosen sets that printed it
+// - set:<code>: its printing in that set
 const OLD_FRAMES = new Set(["1993", "1997"]);
 function preferredPrint(englishCard, prints, lang, setPrefs, bestOf, inSets) {
   for (const mode of setPrefs.criteria || []) {
@@ -2106,7 +2106,7 @@ function preferredPrint(englishCard, prints, lang, setPrefs, bestOf, inSets) {
 }
 
 function criterionPrint(mode, englishCard, prints, lang, setPrefs, bestOf, inSets) {
-  if (mode === "sets") return inSets(setPrefs.sets);
+  if (mode.startsWith("set:")) return inSets([mode.slice(4)]);
   if (TOKEN_LAYOUTS.has(englishCard.layout) || !prints.length) return null;
   const inLangFirst = (pool) =>
     bestOf(pool.filter((p) => p.lang === lang)) || bestOf(pool.filter((p) => p.lang === "en")) || null;
@@ -2363,6 +2363,11 @@ let currentLang = "en";
 // sets (a precon's) and the entries its board options left out
 let deckState = { sortByType: false, sets: [], extra: [] };
 let editMode = false; // a list is loaded: the options edit it as a whole
+// Preferred versions the list was built with (snapshot of the controls taken
+// by Load / Update): retries and cards added with "+" follow the same rules
+// even if the controls were changed since without updating the list.
+let pageRules = { criteria: [], fallback: "language" };
+const takePageRules = () => { pageRules = { criteria: [...versionCriteria], fallback: fallbackPref() }; };
 
 // Deck-page display order: commanders first, then type groups as shown on
 // Moxfield, alphabetical within each group.
@@ -2416,8 +2421,8 @@ async function loadEntries(entries, lang, sortByType = false, deckSets = []) {
   setStatus(t("status.lookup"), 0.09);
   const englishMap = await findLocalizedBatch(oracleIds, "en");
 
-  const setPrefs = { criteria: versionCriteria, sets: preferredSetCodes, last: deckSets };
-  const versionMode = fallbackPref();
+  const setPrefs = { criteria: pageRules.criteria, last: deckSets };
+  const versionMode = pageRules.fallback;
   const total = entries.length;
   let done = 0;
   const failed = [];
@@ -2620,6 +2625,7 @@ async function onLoadCards() {
       if (await askEmptyDeck()) {
         deckTitle = t("deck.custom");
         currentLang = $("language").value;
+        takePageRules();
         emptyDeck = true;
         deckState = { sortByType: false, sets: [], extra: [] };
         renderGrid();
@@ -2634,6 +2640,7 @@ async function onLoadCards() {
     deckState = { sortByType: !!deck.sortByType, sets: deck.sets || [],
       extra: deck.entries.filter(off) };
     currentLang = $("language").value;
+    takePageRules();
     failedEntries = await loadEntries(mergeEntries(deck.entries.filter((e) => !off(e))),
       currentLang, deckState.sortByType, deckState.sets);
     await loadDeckTokens();
@@ -2706,6 +2713,7 @@ async function onApplyBulk() {
     cards = [];
     failedEntries = [];
     currentLang = $("language").value;
+    takePageRules();
     failedEntries = await loadEntries(entries, currentLang, deckState.sortByType, deckState.sets);
     await loadDeckTokens();
     reportLoadResult();
@@ -3568,13 +3576,14 @@ async function addCustomCard(name, qty = 1, { card = null, section = "mainboard"
     ? (await findLocalizedBatch([englishCard.oracle_id], lang)).get(englishCard.oracle_id)
     : undefined;
   const eng = (await findLocalizedBatch([englishCard.oracle_id], "en")).get(englishCard.oracle_id);
-  // A token picked from its thumbnail keeps that artwork when it has no
-  // printing in the chosen language
+  // A token picked from its thumbnail keeps that artwork when the page's
+  // rules give it no other printing
   const prefPrint = card ? { set: card.set, cn: card.collector_number } : undefined;
-  // A card typed by name follows the preferred versions; one picked from its
-  // thumbnail keeps that printing
-  const built = await buildCardEntry(englishCard, lang, loc, eng, prefPrint, "language",
-    card ? {} : { criteria: versionCriteria, sets: preferredSetCodes });
+  // The page's preferred versions, as when the list was loaded (a precon's
+  // own sets included)
+  const setPrefs = { criteria: pageRules.criteria, last: deckState.sets };
+  const built = await buildCardEntry(englishCard, lang, loc, eng, prefPrint, pageRules.fallback,
+    setPrefs);
 
   // Card already in the list: add a SECOND entry only if we can give it a
   // printing different from every copy already present (so the two show
@@ -3582,7 +3591,21 @@ async function addCustomCard(name, qty = 1, { card = null, section = "mainboard"
   if (existingEntries.length) {
     const used = new Set(existingEntries.map((c) => printKey(c.prints[c.printIndex])));
     if (used.has(printKey(built.prints[built.printIndex]))) {
-      const alt = built.prints
+      // The page's rules again among the printings not used yet, else the
+      // best-looking one left
+      const free = built.prints.filter((p) => !used.has(printKey(p)));
+      const bestOf = (pool) => pool.slice().sort((a, b) => printScore(a) - printScore(b))[0];
+      const inSets = (codes) => {
+        for (const code of codes || []) {
+          const hit = bestOf(free.filter((p) => p.set === code && p.lang === lang)) ||
+            bestOf(free.filter((p) => p.set === code && p.lang === "en"));
+          if (hit) return hit;
+        }
+        return null;
+      };
+      const ruled = preferredPrint(englishCard, free, lang, setPrefs, bestOf, inSets) ||
+        inSets(setPrefs.last) || bestOf(free.filter((p) => p.lang === lang));
+      const alt = ruled ? built.prints.indexOf(ruled) : built.prints
         .map((_, i) => i)
         .sort((a, b) => printScore(built.prints[a]) - printScore(built.prints[b]))
         .find((i) => !used.has(printKey(built.prints[i])));
@@ -4137,11 +4160,21 @@ $("precon-type").addEventListener("change", renderPrecons);
 // Moxfield exports are copied for their printings, so that tab starts on
 // "source". A stored "source" stays while that option is unavailable, and
 // comes back with a deck that gives printings.
-const CRITERIA = ["oldframe", "fullart", "altart", "first", "recent", "sets"];
+// A specific set is a criterion of its own ("set:<code>"), so sets can sit
+// between other criteria. Lists stored before that ("sets" standing for a
+// separate list of set codes) are converted.
+const CRITERIA = ["oldframe", "fullart", "altart", "first", "recent"];
+const isCriterion = (c) => CRITERIA.includes(c) || /^set:[a-z0-9]+$/.test(c);
 let versionCriteria = [];
 try {
-  const stored = JSON.parse(localStorage.getItem("mtg-proxy-criteria") || "[]");
-  if (Array.isArray(stored)) versionCriteria = stored.filter((c) => CRITERIA.includes(c));
+  let stored = JSON.parse(localStorage.getItem("mtg-proxy-criteria") || "[]");
+  if (Array.isArray(stored) && stored.includes("sets")) {
+    const codes = JSON.parse(localStorage.getItem("mtg-proxy-pref-sets") || "[]");
+    stored = stored.flatMap((c) => c === "sets" ? codes.map((code) => `set:${code}`) : [c]);
+    localStorage.setItem("mtg-proxy-criteria", JSON.stringify(stored));
+    localStorage.removeItem("mtg-proxy-pref-sets");
+  }
+  if (Array.isArray(stored)) versionCriteria = [...new Set(stored.filter(isCriterion))];
 } catch { /* private mode or bad value */ }
 
 const fallbackKey = () => `mtg-proxy-fallback-${deckSource}`;
@@ -4200,83 +4233,113 @@ function chipList(container, items, labelOf, titleOf, onChange) {
 }
 
 function renderCriteria() {
-  const name = (c) => t(`opt.version.${c}`).replace(/…$/, "");
+  const name = (c) => c.startsWith("set:")
+    ? setLabel(c.slice(4))
+    : t(`opt.version.${c}`).replace(/…$/, "");
   chipList($("criteria-chips"), versionCriteria, name, () => "", (next) => {
     versionCriteria = next;
     saveCriteria();
     renderCriteria();
   });
+  // "A specific set…" can be added again and again, one set each time
   const add = $("criteria-add");
-  for (const opt of add.options) if (opt.value) opt.hidden = versionCriteria.includes(opt.value);
+  for (const opt of add.options) {
+    if (opt.value && opt.value !== "sets") opt.hidden = versionCriteria.includes(opt.value);
+  }
   add.value = "";
-  add.classList.toggle("hidden", versionCriteria.length === CRITERIA.length);
   $("criteria-else").classList.toggle("hidden", !versionCriteria.length);
-  const sets = versionCriteria.includes("sets");
-  $("prefset-wrap").classList.toggle("hidden", !sets);
-  if (sets) fillSetSuggestions();
 }
-$("criteria-add").addEventListener("change", (e) => {
+$("criteria-add").addEventListener("change", async (e) => {
   const c = e.target.value;
-  if (!c || versionCriteria.includes(c)) return;
-  versionCriteria = [...versionCriteria, c];
+  e.target.value = "";
+  if (!c) return;
+  const crit = c === "sets" ? await pickSet() : c;
+  if (!crit || versionCriteria.includes(crit)) return;
+  versionCriteria = [...versionCriteria, crit];
   saveCriteria();
   renderCriteria();
-  if (c === "sets") $("prefset-input").focus();
 });
 
-// Specific sets: Scryfall set codes in priority order, picked by name or
-// code and remembered in the browser.
-let preferredSetCodes = [];
-try {
-  const stored = JSON.parse(localStorage.getItem("mtg-proxy-pref-sets") || "[]");
-  if (Array.isArray(stored)) preferredSetCodes = stored.filter((c) => typeof c === "string");
-} catch { /* private mode or bad value */ }
-let setsByCode = new Map(); // code -> name, once Scryfall's list is in
-
-function savePreferredSets() {
-  try { localStorage.setItem("mtg-proxy-pref-sets", JSON.stringify(preferredSetCodes)); } catch { /* private mode */ }
-}
-
-function renderPreferredSets() {
-  chipList($("prefset-chips"), preferredSetCodes, (code) => code.toUpperCase(),
-    (code) => setsByCode.get(code) || "", (next) => {
-      preferredSetCodes = next;
-      savePreferredSets();
-      renderPreferredSets();
-    });
-}
-
-// Suggestions: every paper set, newest first, as "Name (CODE)"
-async function fillSetSuggestions() {
+// Set names for the chips ("Magic 2010 (M10)"), once Scryfall's set list is
+// in; until then the code alone.
+let setsByCode = new Map();
+const setLabel = (code) => setsByCode.has(code)
+  ? `${setsByCode.get(code).name} (${code.toUpperCase()})` : code.toUpperCase();
+async function loadSetNames() {
   if (setsByCode.size) return;
   try {
-    const sets = await scryfallSets();
-    setsByCode = new Map(sets.map((st) => [st.code, st.name]));
-    $("prefset-list").replaceChildren(...sets.filter((st) => !st.digital)
-      .map((st) => new Option(`${st.name} (${st.code.toUpperCase()})`)));
-    renderPreferredSets(); // chip tooltips get the set names
-  } catch { /* no suggestions: codes can still be typed */ }
+    setsByCode = new Map((await scryfallSets()).map((st) => [st.code, st]));
+    renderCriteria();
+  } catch { /* chips keep their codes */ }
 }
 
-// A suggestion picked ("Name (CODE)") or a bare code typed and confirmed
-function addPreferredSet(final) {
-  const input = $("prefset-input");
-  const value = input.value.trim();
-  const code = (value.match(/\(([a-z0-9]{2,6})\)$/i)?.[1] ||
-    (final && setsByCode.has(value.toLowerCase()) ? value : "")).toLowerCase();
-  if (!code || !setsByCode.has(code)) return;
-  if (!preferredSetCodes.includes(code)) preferredSetCodes.push(code);
-  input.value = "";
-  savePreferredSets();
-  renderPreferredSets();
+// Popup listing every paper set, newest first, filtered by every word typed
+// (name or code). Resolves to "set:<code>", or null when closed.
+function pickSet() {
+  const dlg = $("set-dialog");
+  const search = $("set-search");
+  const list = $("set-results");
+  const note = (text) => {
+    const li = document.createElement("li");
+    li.className = "precon-note";
+    li.textContent = text;
+    return li;
+  };
+  let sets = null;
+  const render = () => {
+    if (!sets) return;
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const shown = sets.filter((st) => !versionCriteria.includes(`set:${st.code}`) &&
+      words.every((w) => `${st.name} ${st.code}`.toLowerCase().includes(w)));
+    list.replaceChildren(...shown.map((st) => {
+      const li = document.createElement("li");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "set-item";
+      btn.setAttribute("role", "option");
+      const icon = document.createElement("img");
+      icon.src = st.icon_svg_uri;
+      icon.alt = "";
+      icon.loading = "lazy";
+      const name = document.createElement("span");
+      name.className = "set-name";
+      name.textContent = st.name;
+      const meta = document.createElement("span");
+      meta.className = "set-meta";
+      meta.textContent = [st.code.toUpperCase(), (st.released_at || "").slice(0, 4)].filter(Boolean).join(" · ");
+      btn.append(icon, name, meta);
+      btn.addEventListener("click", () => dlg.close(`set:${st.code}`));
+      li.append(btn);
+      return li;
+    }));
+    if (!shown.length) list.append(note(t("setdlg.none")));
+  };
+  search.value = "";
+  search.oninput = render;
+  // Enter picks the first match
+  search.onkeydown = (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    list.querySelector(".set-item")?.click();
+  };
+  list.replaceChildren(note(t("setdlg.loading")));
+  scryfallSets().then((all) => {
+    sets = all.filter((st) => !st.digital && st.card_count > 0);
+    if (!setsByCode.size) setsByCode = new Map(all.map((st) => [st.code, st]));
+    render();
+  }, (err) => list.replaceChildren(note(t("precon.fail", { msg: err.message }))));
+  return new Promise((resolve) => {
+    dlg.addEventListener("close", () => {
+      const v = dlg.returnValue;
+      resolve(v.startsWith("set:") ? v : null);
+    }, { once: true });
+    dlg.returnValue = "";
+    dlg.showModal();
+    search.focus();
+  });
 }
-$("prefset-input").addEventListener("focus", fillSetSuggestions);
-$("prefset-input").addEventListener("input", () => addPreferredSet(false));
-$("prefset-input").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") { e.preventDefault(); addPreferredSet(true); }
-});
-renderPreferredSets();
 renderCriteria();
+if (versionCriteria.some((c) => c.startsWith("set:"))) loadSetNames();
 
 // Source tabs: click, or arrow keys between tabs (one tab stop for the group)
 const sourceTabs = [...document.querySelectorAll(".source-tab")];
@@ -4313,7 +4376,6 @@ syncCardLang();
 // its tiles, section labels and tooltips are created in JS.
 document.addEventListener("uilangchange", () => {
   showSource();
-  renderPreferredSets();
   renderCriteria();
   syncCardLang();
   if (cards.length || emptyDeck) renderGrid();
