@@ -94,15 +94,17 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    format), counting both faces of double-faced cards, or a page of backs per page with **Card
    backs** ticked.
    Once a list is loaded, the source tabs give way to **Edit the whole list**: the same options
-   (card language, translator, preferred versions, tokens — the sideboard and "Considering"
-   boxes are left out) now apply to the loaded list, with **Update the list** instead of **Load
+   (card language, translator, preferred versions, and under **Also include** the tokens and,
+   when the list has them, the sideboard and "Considering" boards) now apply to the loaded list, with **Update the list** instead of **Load
    Cards**. The list is rebuilt from its current state, in the order the cards have on the page
    (cards added with "+" stay where they are) — cards added, removed or recounted by hand are
    kept, each card goes back to its deck-page printing before the options apply, tokens found
    from the cards are collected again (tokens added by hand stay) — so printings and translated
-   texts picked card by card are worked out again. When only **Tokens** was changed, nothing is
-   rebuilt: ticked, the missing tokens are added (a precon's own ones come back); unticked, the
-   tokens found from the cards are removed (those added by hand stay). Clicking the site
+   texts picked card by card are worked out again. When only **Also include** boxes were
+   changed, nothing is rebuilt: an unticked board leaves the list and comes back, after the main
+   deck, when ticked again; ticking **Tokens** adds the missing tokens (a precon's own ones come
+   back), unticking it removes the tokens found from the cards (those added by hand stay); with
+   tokens included, cards coming back bring their tokens and tokens of cards that left go. Clicking the site
    title goes back to the start page (after a confirmation, since the loaded list is dropped;
    what was entered in the source tab stays).
    A **+** tile at the end of the grid lets you add extra cards by name (with autocompletion),

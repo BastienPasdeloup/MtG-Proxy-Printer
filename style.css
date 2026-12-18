@@ -255,7 +255,6 @@ label {
 
 input[type="url"],
 input[type="search"],
-#prefset-input,
 select,
 textarea {
   background: var(--panel-2);
@@ -265,6 +264,13 @@ textarea {
   padding: 0.55rem 0.8rem;
   font-size: 0.95rem;
   font-family: inherit;
+}
+
+/* Every dropdown has the print settings' size */
+select {
+  padding: 0.3rem 0.5rem;
+  font-size: 0.9rem;
+  cursor: pointer;
 }
 
 input[type="url"] {
@@ -1072,10 +1078,7 @@ button.primary:disabled {
 }
 
 .print-format select {
-  padding: 0.3rem 0.5rem;
-  font-size: 0.9rem;
   max-width: 100%;
-  cursor: pointer;
 }
 
 label.check {

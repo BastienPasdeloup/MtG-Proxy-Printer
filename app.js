@@ -2368,9 +2368,13 @@ let editMode = false; // a list is loaded: the options edit it as a whole
 // even if the controls were changed since without updating the list.
 // Also the language, translator and tokens choice, to tell what an update
 // changes.
-let pageRules = { criteria: [], fallback: "language", lang: "en", translator: "", tokens: false };
+let pageRules = { criteria: [], fallback: "language", lang: "en", translator: "",
+  tokens: false, sideboard: true, maybeboard: false };
 const currentRules = () => ({ criteria: [...versionCriteria], fallback: fallbackPref(),
-  lang: $("language").value, translator: $("translator").value, tokens: $("include-tokens").checked });
+  lang: $("language").value, translator: $("translator").value, tokens: $("include-tokens").checked,
+  sideboard: $("include-sideboard").checked, maybeboard: $("include-maybeboard").checked });
+// The "Also include" choices: changing only these needs no rebuild
+const INCLUDES = ["tokens", "sideboard", "maybeboard"];
 const takePageRules = () => { pageRules = currentRules(); };
 
 // Deck-page display order: commanders first, then type groups as shown on
@@ -2596,6 +2600,7 @@ function pruneOrphanTokens() {
 
 function reportLoadResult() {
   renderGrid();
+  if (editMode) updateOptionalControls();
   $("retry-btn").classList.toggle("hidden", failedEntries.length === 0);
   if (failedEntries.length > 0) {
     setStatus(t("status.donefailed", {
@@ -2704,10 +2709,9 @@ async function onApplyBulk() {
   $("retry-btn").classList.add("hidden");
   try {
     const next = currentRules();
-    const { tokens: _a, ...was } = pageRules;
-    const { tokens: _b, ...now } = next;
-    if (next.tokens !== pageRules.tokens && JSON.stringify(was) === JSON.stringify(now)) {
-      await toggleTokens(next.tokens);
+    const rest = (r) => JSON.stringify({ ...r, tokens: 0, sideboard: 0, maybeboard: 0 });
+    if (INCLUDES.some((k) => next[k] !== pageRules[k]) && rest(next) === rest(pageRules)) {
+      await applyIncludes(next);
       return;
     }
     const current = cards
@@ -2738,25 +2742,53 @@ async function onApplyBulk() {
   }
 }
 
-// Only the tokens option changed: the rest of the list stays as it is.
-// Switched on, the deck's own tokens (a precon's) come back and the missing
-// ones are collected; switched off, the tokens found from the cards go (a
-// precon's own wait in deckState.extra), those added by hand stay.
-async function toggleTokens(on) {
-  pageRules = { ...pageRules, tokens: on };
-  if (on) {
-    const own = deckState.extra.filter((e) => e.section === "tokens");
-    deckState.extra = deckState.extra.filter((e) => e.section !== "tokens");
-    if (own.length) failedEntries.push(...await loadEntries(own, currentLang, false, deckState.sets));
+// A card of the list back to a decklist entry (kept aside in deckState.extra
+// while its board is left out)
+const cardToEntry = (c) => ({ name: c.name, qty: c.qty, section: c.section, card: c.english,
+  print: c.deckPrint, helper: c.helper, manual: c.manual, deckToken: c.deckToken });
+
+// Only the "Also include" choices changed: the rest of the list stays as it
+// is (versions and texts picked by hand included).
+// - A board switched off (sideboard, "Considering") goes to deckState.extra;
+//   switched on, it comes back from there, after the main deck.
+// - Tokens switched on: the deck's own tokens (a precon's) come back and the
+//   missing ones are collected; switched off, the tokens found from the cards
+//   go (a precon's own wait in deckState.extra), those added by hand stay.
+// With tokens included, cards coming back bring their tokens, and tokens of
+// cards that left are dropped.
+async function applyIncludes(next) {
+  const prev = pageRules;
+  pageRules = { ...pageRules, tokens: next.tokens, sideboard: next.sideboard, maybeboard: next.maybeboard };
+  const leaving = (c) =>
+    ((c.section === "sideboard" || c.section === "maybeboard") && prev[c.section] && !next[c.section]) ||
+    (c.section === "tokens" && prev.tokens && !next.tokens && (!c.manual || c.deckToken));
+  const boardLeft = cards.some((c) => c.section !== "tokens" && leaving(c));
+  deckState.extra.push(...cards.filter((c) => leaving(c) && (c.section !== "tokens" || c.deckToken))
+    .map(cardToEntry));
+  cards = cards.filter((c) => !leaving(c));
+
+  const returning = (e) => next[e.section] && !prev[e.section];
+  const back = deckState.extra.filter(returning);
+  deckState.extra = deckState.extra.filter((e) => !returning(e));
+  if (back.length) {
+    failedEntries.push(...await loadEntries(back, currentLang, false, deckState.sets));
+    // Tokens stay last, so the grid and the PDF keep the same order
+    cards = [...cards.filter((c) => c.section !== "tokens"), ...cards.filter((c) => c.section === "tokens")];
+  }
+  if (next.tokens) {
+    if (boardLeft) pruneOrphanTokens();
     await loadDeckTokens();
-  } else {
-    const gone = (c) => c.section === "tokens" && (!c.manual || c.deckToken);
-    deckState.extra.push(...cards.filter((c) => gone(c) && c.deckToken).map((c) => ({
-      name: c.name, qty: c.qty, section: c.section, card: c.english, print: c.deckPrint,
-      manual: c.manual, deckToken: true })));
-    cards = cards.filter((c) => !gone(c));
   }
   reportLoadResult();
+}
+
+// The boards of the loaded list (on the page or left aside), for the edit
+// box's checkboxes
+function loadedBoards() {
+  const has = (section) => cards.some((c) => c.section === section) ||
+    deckState.extra.some((e) => e.section === section) ||
+    failedEntries.some((e) => e.section === section);
+  return { sideboard: has("sideboard"), maybeboard: has("maybeboard") };
 }
 
 // Start page (choose a source, load) vs. bulk edit of the loaded list: the
@@ -4136,8 +4168,9 @@ function updateOptionalControls() {
   const sel = $("preferred-version");
   sel.querySelector('option[value="source"]').hidden = !(rich && translating);
   sel.value = fallbackPref();
-  $("sideboard-wrap").classList.toggle("hidden", editMode || !deckBoards?.sideboard);
-  $("maybeboard-wrap").classList.toggle("hidden", editMode || !deckBoards?.maybeboard);
+  const boards = editMode ? loadedBoards() : deckBoards;
+  $("sideboard-wrap").classList.toggle("hidden", !boards?.sideboard);
+  $("maybeboard-wrap").classList.toggle("hidden", !boards?.maybeboard);
 }
 
 // Read the deck behind the current inputs to learn which boards it has. Runs
