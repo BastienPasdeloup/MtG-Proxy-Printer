@@ -36,7 +36,7 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    deck page, and is grouped by card type like one. Foil / etched markers (`*F*`, `*E*`) are
    ignored, Moxfield's "Front / Back" double-faced names are read as `Front // Back`, and
    `SIDEBOARD:` / `MAYBEBOARD:` headers fill the sideboard and "Considering" boards. The
-   Moxfield tab's steps end by pointing to the *As on the imported deck page* criterion (see
+   Moxfield tab's steps end with an optional one: adding the *As on the imported deck page* criterion (see
    **Preferred versions**), which prints exactly those printings. With the active tab's field empty, **Load Cards** offers to start an empty
    deck built card by card with the "+" tile.
 2. Pick a **card language** (it starts on the interface language, see below), the **preferred
