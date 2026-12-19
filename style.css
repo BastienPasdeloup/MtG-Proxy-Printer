@@ -28,6 +28,11 @@ header {
   text-align: center;
   padding: 2rem 1rem 1rem;
 }
+/* Below this width the fixed top-right buttons reach the centered title:
+   the title goes under them */
+@media (max-width: 1500px) {
+  header { padding-top: 3.6rem; }
+}
 
 #gh-links {
   position: fixed;
@@ -73,6 +78,10 @@ header {
   font-family: inherit;
   cursor: pointer;
 }
+.gh-btn .gh-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
 #ui-lang .flag {
   font-size: 1.05rem;
   line-height: 1;
@@ -117,6 +126,7 @@ header {
   .gh-btn { padding: 0.45rem; }
   /* the flag is the button's only content: keep it visible */
   #ui-lang-btn .flag { display: inline; }
+  .gh-btn .gh-icon { display: inline; }
 }
 
 header h1 {
