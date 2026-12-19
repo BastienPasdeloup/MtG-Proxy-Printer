@@ -2015,8 +2015,7 @@ const TOKEN_LAYOUTS = new Set(["token", "double_faced_token", "emblem"]);
 const OVERLAY_LAYOUTS = new Set(["normal", "transform", "modal_dfc", "meld", "split", "adventure",
   "saga", ...TOKEN_LAYOUTS]);
 
-async function buildCardEntry(englishCard, lang, loc, eng, prefPrint, versionMode = "language",
-  setPrefs = {}) {
+async function buildCardEntry(englishCard, lang, loc, eng, prefPrint, setPrefs = {}) {
   const langPrints = lang === "en" ? [] : (loc?.prints || []);
   const engPrints = eng?.prints?.length ? eng.prints : [englishCard];
 
@@ -2027,13 +2026,11 @@ async function buildCardEntry(englishCard, lang, loc, eng, prefPrint, versionMod
 
   // Default print selection. The user's preferred versions come first
   // (setPrefs.criteria, see preferredPrint): a printing of that kind, in the
-  // chosen language if there is one, else in English. Then, with a deck-page
-  // printing (Archidekt, CubeCobra, a precon, or a pasted Moxfield / Arena
-  // export):
-  // - "language" mode: that printing in the chosen language, else any print
-  //   in the chosen language, else that printing in English (overlay).
-  // - "source" mode: that printing in the chosen language (same artwork),
-  //   else that printing in English (overlay).
+  // chosen language if there is one, else in English ("deck": the deck page's
+  // own printing). Then the fewest translations: with a deck-page printing
+  // (Archidekt, CubeCobra, a precon, or a pasted Moxfield / Arena export),
+  // that printing in the chosen language, else any print in the chosen
+  // language, else that printing in English (overlay).
   // Then the deck's own sets (setPrefs.last: a precon's set and token set,
   // which its tokens are looked up in). Without any of these: best print in
   // the language, else English.
@@ -2046,12 +2043,13 @@ async function buildCardEntry(englishCard, lang, loc, eng, prefPrint, versionMod
     }
     return null;
   };
-  let best = preferredPrint(englishCard, prints, lang, setPrefs, bestOf, inSets);
+  const match = (p, l) =>
+    !!prefPrint && p.set === prefPrint.set && p.collector_number === prefPrint.cn && p.lang === l;
+  const deckPrint = () => prints.find((p) => match(p, lang)) || prints.find((p) => match(p, "en"));
+  let best = preferredPrint(englishCard, prints, lang, setPrefs, bestOf, inSets, deckPrint);
   if (!best && prefPrint) {
-    const match = (p, l) =>
-      p.set === prefPrint.set && p.collector_number === prefPrint.cn && p.lang === l;
     best = prints.find((p) => match(p, lang));
-    if (!best && versionMode === "language" && langPrints.length) {
+    if (!best && langPrints.length) {
       best = bestOf(langPrints);
     }
     if (!best) best = prints.find((p) => match(p, "en"));
@@ -2087,9 +2085,12 @@ async function buildCardEntry(englishCard, lang, loc, eng, prefPrint, versionMod
 
 // The printing asked for by the "Preferred versions" criteria, tried in the
 // user's order (the first one the card has a printing for wins), or null
-// when it has none of them (it then gets the fallback choice). Tokens
-// only follow specific sets: their translation overlay is calibrated on the
-// modern token frame.
+// when it has none of them (it then gets the fewest translations). Tokens
+// only follow specific sets and the deck page: their translation overlay is
+// calibrated on the modern token frame.
+// - deck: the deck page's own printing (Archidekt, CubeCobra, a precon, a
+//   pasted Moxfield / Arena export), in the chosen language when it was
+//   printed in it, else in English
 // - oldframe: 1993 / 1997 frames (original cards and retro-frame reprints)
 // - fullart: full-art or borderless printings
 // - altart: an illustration other than the card's usual one (the one most
@@ -2097,15 +2098,16 @@ async function buildCardEntry(englishCard, lang, loc, eng, prefPrint, versionMod
 // - first / recent: its first / latest paper printing
 // - set:<code>: its printing in that set
 const OLD_FRAMES = new Set(["1993", "1997"]);
-function preferredPrint(englishCard, prints, lang, setPrefs, bestOf, inSets) {
+function preferredPrint(englishCard, prints, lang, setPrefs, bestOf, inSets, deckPrint) {
   for (const mode of setPrefs.criteria || []) {
-    const hit = criterionPrint(mode, englishCard, prints, lang, setPrefs, bestOf, inSets);
+    const hit = mode === "deck" ? deckPrint()
+      : criterionPrint(mode, englishCard, prints, lang, bestOf, inSets);
     if (hit) return hit;
   }
   return null;
 }
 
-function criterionPrint(mode, englishCard, prints, lang, setPrefs, bestOf, inSets) {
+function criterionPrint(mode, englishCard, prints, lang, bestOf, inSets) {
   if (mode.startsWith("set:")) return inSets([mode.slice(4)]);
   if (TOKEN_LAYOUTS.has(englishCard.layout) || !prints.length) return null;
   const inLangFirst = (pool) =>
@@ -2363,14 +2365,17 @@ let currentLang = "en";
 // sets (a precon's) and the entries its board options left out
 let deckState = { sortByType: false, sets: [], extra: [] };
 let editMode = false; // a list is loaded: the options edit it as a whole
+// The deck entered (or the list loaded) gives each card's printing: the
+// "As on the imported deck page" criterion is offered
+let deckGivesPrints = false;
 // Preferred versions the list was built with (snapshot of the controls taken
 // by Load / Update): retries and cards added with "+" follow the same rules
 // even if the controls were changed since without updating the list.
 // Also the language, translator and tokens choice, to tell what an update
 // changes.
-let pageRules = { criteria: [], fallback: "language", lang: "en", translator: "",
+let pageRules = { criteria: [], lang: "en", translator: "",
   tokens: false, sideboard: true, maybeboard: false };
-const currentRules = () => ({ criteria: [...versionCriteria], fallback: fallbackPref(),
+const currentRules = () => ({ criteria: [...versionCriteria],
   lang: $("language").value, translator: $("translator").value, tokens: $("include-tokens").checked,
   sideboard: $("include-sideboard").checked, maybeboard: $("include-maybeboard").checked });
 // The "Also include" choices: changing only these needs no rebuild
@@ -2430,7 +2435,6 @@ async function loadEntries(entries, lang, sortByType = false, deckSets = []) {
   const englishMap = await findLocalizedBatch(oracleIds, "en");
 
   const setPrefs = { criteria: pageRules.criteria, last: deckSets };
-  const versionMode = pageRules.fallback;
   const total = entries.length;
   let done = 0;
   const failed = [];
@@ -2443,7 +2447,7 @@ async function loadEntries(entries, lang, sortByType = false, deckSets = []) {
     try {
       const built = await buildCardEntry(englishCard, lang,
         localizedMap.get(englishCard.oracle_id), englishMap.get(englishCard.oracle_id),
-        entry.print, versionMode, setPrefs);
+        entry.print, setPrefs);
       cards.push({ name: entry.name, qty: entry.qty, section: entry.section,
         helper: entry.helper, manual: entry.manual, deckToken: entry.deckToken,
         deckPrint: entry.print, ...built });
@@ -3656,8 +3660,7 @@ async function addCustomCard(name, qty = 1, { card = null, section = "mainboard"
   // The page's preferred versions, as when the list was loaded (a precon's
   // own sets included)
   const setPrefs = { criteria: pageRules.criteria, last: deckState.sets };
-  const built = await buildCardEntry(englishCard, lang, loc, eng, prefPrint, pageRules.fallback,
-    setPrefs);
+  const built = await buildCardEntry(englishCard, lang, loc, eng, prefPrint, setPrefs);
 
   // Card already in the list: add a SECOND entry only if we can give it a
   // printing different from every copy already present (so the two show
@@ -4166,13 +4169,11 @@ async function renderPrecons() {
 }
 
 // Which of the optional controls are relevant right now:
-// - the translator and the version preference only matter when the cards are
-//   not kept in English (in English the deck page's own printing is used, so
-//   there is no version to prefer and nothing to translate),
-// - "As on the deck page" (preferred versions' fallback) needs a source that gives the
-//   printing of each card (Archidekt, CubeCobra, a precon, or a pasted
-//   Moxfield / Arena export) and a card language other than English (in
-//   English it is the default choice),
+// - the translator only matters when the cards are not kept in English,
+// - the "As on the imported deck page" criterion needs a source that gives
+//   the printing of each card (Archidekt, CubeCobra, a precon, or a pasted
+//   Moxfield / Arena export), or a loaded list that has them; once added,
+//   its chip stays,
 // - the sideboard and "Considering" filters are only offered once the deck
 //   entered is known to have that board, so with nothing (or nothing
 //   readable) entered only the tokens filter is left.
@@ -4184,13 +4185,8 @@ function updateOptionalControls() {
     /[([][A-Z0-9]{2,6}[)\]]\s*\S/i.test(pasted);
   const translating = $("language").value !== "en";
   $("translator-wrap").classList.toggle("hidden", !translating);
-  const sel = $("preferred-version");
-  sel.querySelector('option[value="source"]').hidden = !(rich && translating);
-  sel.value = fallbackPref();
-  // In English every printing is an English one: both fallbacks come down to
-  // the deck page's printing, else the best print, so there is nothing to pick
-  sel.classList.toggle("hidden", !translating);
-  showCriteriaElse();
+  deckGivesPrints = editMode ? cards.some((c) => c.deckPrint) : rich;
+  refreshCriteriaMenu();
   const boards = editMode ? loadedBoards() : deckBoards;
   $("sideboard-wrap").classList.toggle("hidden", !boards?.sideboard);
   $("maybeboard-wrap").classList.toggle("hidden", !boards?.maybeboard);
@@ -4248,16 +4244,14 @@ $("deck-text").addEventListener("input", () => { updateOptionalControls(); refre
 $("precon-search").addEventListener("input", renderPrecons);
 $("precon-type").addEventListener("change", renderPrecons);
 
-// Preferred versions: criteria tried in order (see preferredPrint), then a
-// fallback ("language": fewest translations, or "source": as on the deck
-// page). Both are remembered in the browser, the fallback per source tab:
-// Moxfield exports are copied for their printings, so that tab starts on
-// "source". A stored "source" stays while that option is unavailable, and
-// comes back with a deck that gives printings.
+// Preferred versions: criteria tried in order (see preferredPrint), then
+// the fewest translations. Remembered in the browser. The deck page's own
+// printings used to be a fallback choice ("source", stored per source tab):
+// where it was picked, it becomes a last criterion "deck".
 // A specific set is a criterion of its own ("set:<code>"), so sets can sit
 // between other criteria. Lists stored before that ("sets" standing for a
 // separate list of set codes) are converted.
-const CRITERIA = ["oldframe", "fullart", "altart", "first", "recent"];
+const CRITERIA = ["oldframe", "fullart", "altart", "first", "recent", "deck"];
 const isCriterion = (c) => CRITERIA.includes(c) || /^set:[a-z0-9]+$/.test(c);
 let versionCriteria = [];
 try {
@@ -4268,23 +4262,13 @@ try {
     localStorage.setItem("mtg-proxy-criteria", JSON.stringify(stored));
     localStorage.removeItem("mtg-proxy-pref-sets");
   }
-  if (Array.isArray(stored)) versionCriteria = [...new Set(stored.filter(isCriterion))];
+  if (!Array.isArray(stored)) stored = [];
+  const fallbacks = Object.keys(localStorage).filter((k) => k.startsWith("mtg-proxy-fallback-"));
+  if (fallbacks.some((k) => localStorage.getItem(k) === "source")) stored.push("deck");
+  fallbacks.forEach((k) => localStorage.removeItem(k));
+  versionCriteria = [...new Set(stored.filter(isCriterion))];
+  if (fallbacks.length) localStorage.setItem("mtg-proxy-criteria", JSON.stringify(versionCriteria));
 } catch { /* private mode or bad value */ }
-
-const fallbackKey = () => `mtg-proxy-fallback-${deckSource}`;
-function storedFallback() {
-  let v = null;
-  try { v = localStorage.getItem(fallbackKey()); } catch { /* private mode */ }
-  return v || (deckSource === "moxfield" ? "source" : "language");
-}
-function fallbackPref() {
-  const want = storedFallback();
-  const opt = $("preferred-version").querySelector(`option[value="${want}"]`);
-  return opt && !opt.hidden ? want : "language";
-}
-$("preferred-version").addEventListener("change", (e) => {
-  try { localStorage.setItem(fallbackKey(), e.target.value); } catch { /* private mode */ }
-});
 
 function saveCriteria() {
   try { localStorage.setItem("mtg-proxy-criteria", JSON.stringify(versionCriteria)); } catch { /* private mode */ }
@@ -4335,19 +4319,20 @@ function renderCriteria() {
     saveCriteria();
     renderCriteria();
   });
-  // "A specific set…" can be added again and again, one set each time
-  const add = $("criteria-add");
-  for (const opt of add.options) {
-    if (opt.value && opt.value !== "sets") opt.hidden = versionCriteria.includes(opt.value);
-  }
-  add.value = "";
-  showCriteriaElse();
+  refreshCriteriaMenu();
 }
 
-// "otherwise", between the criteria and the fallback list, when both show
-function showCriteriaElse() {
-  $("criteria-else").classList.toggle("hidden",
-    !versionCriteria.length || $("language").value === "en");
+// The criteria not added yet ("A specific set…" can be added again and
+// again, one set each time); the deck page's printings only with a deck
+// that gives them
+function refreshCriteriaMenu() {
+  const add = $("criteria-add");
+  for (const opt of add.options) {
+    if (opt.value && opt.value !== "sets") {
+      opt.hidden = versionCriteria.includes(opt.value) || (opt.value === "deck" && !deckGivesPrints);
+    }
+  }
+  add.value = "";
 }
 $("criteria-add").addEventListener("change", async (e) => {
   const c = e.target.value;

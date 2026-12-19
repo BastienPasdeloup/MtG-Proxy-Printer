@@ -510,23 +510,14 @@ summary {
   padding: 0.45rem 0.7rem;
 }
 
-/* Preferred versions: criteria chips in priority order, the menu to add
-   one, then the fallback; the specific sets field below works the same */
+/* Preferred versions: criteria chips in priority order, then the menu to
+   add one; the specific sets field below works the same */
 .criteria-line,
 .prefset-box {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
-}
-
-#preferred-version {
-  flex: 0 1 auto;
-}
-
-.criteria-else {
-  color: var(--muted);
-  font-size: 0.9rem;
 }
 
 .chip-list {

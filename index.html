@@ -113,7 +113,8 @@
         </div>
         <div class="control-row" id="version-row">
           <label for="criteria-add" data-i18n="ctrl.version">Preferred versions</label>
-          <!-- Criteria tried in order, then the fallback choice -->
+          <!-- Criteria tried in order; cards none of them matches get the
+               fewest translations -->
           <div class="criteria-line">
             <span id="criteria-chips" class="chip-list"></span>
             <select id="criteria-add">
@@ -123,12 +124,8 @@
               <option value="altart" data-i18n="opt.version.altart">Alternate art</option>
               <option value="first" data-i18n="opt.version.first">First printing</option>
               <option value="recent" data-i18n="opt.version.recent">Most recent printing</option>
+              <option value="deck" data-i18n="opt.version.deck">As on the imported deck page</option>
               <option value="sets" data-i18n="opt.version.sets">A specific set…</option>
-            </select>
-            <span id="criteria-else" class="criteria-else hidden" data-i18n="ctrl.version.else">otherwise</span>
-            <select id="preferred-version">
-              <option value="language" data-i18n="opt.version.language">Fewest translations (favors scans available in the chosen language)</option>
-              <option value="source" data-i18n="opt.version.source">As on the deck page (same artworks, more translated cards)</option>
             </select>
           </div>
         </div>

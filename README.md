@@ -35,9 +35,9 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    A pasted list with printings (Moxfield's or Arena's format) keeps each card's printing, like a
    deck page, and is grouped by card type like one. Foil / etched markers (`*F*`, `*E*`) are
    ignored, Moxfield's "Front / Back" double-faced names are read as `Front // Back`, and
-   `SIDEBOARD:` / `MAYBEBOARD:` headers fill the sideboard and "Considering" boards. With a card
-   language other than English, the Moxfield tab starts on *As on the deck page* (see **Preferred
-   versions**), which keeps exactly those printings. With the active tab's field empty, **Load Cards** offers to start an empty
+   `SIDEBOARD:` / `MAYBEBOARD:` headers fill the sideboard and "Considering" boards. The
+   Moxfield tab's steps end by pointing to the *As on the imported deck page* criterion (see
+   **Preferred versions**), which prints exactly those printings. With the active tab's field empty, **Load Cards** offers to start an empty
    deck built card by card with the "+" tile.
 2. Pick a **card language** (it starts on the interface language, see below), the **preferred
    versions**, and tick under **Also include** (a checklist like the print settings', one box per line) the
@@ -58,32 +58,31 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    (and with nothing entered) only **Tokens** is offered, which is always available since tokens are
    not a board of the deck but are created by its own cards.
    **Preferred versions**, on its own row under the language, picks the printings in bulk: a
-   sequence of criteria, tried in order for each card, then a fallback. Criteria are added from
+   sequence of criteria, tried in order for each card, then the fewest translations. Criteria are added from
    the *+ Add a criterion…* menu, removed with their ✕ and reordered by dragging one chip onto
    another; all of it is remembered in the browser.
    - Criteria: *Old frame / retro frame* (1993 and 1997 frames, original cards and retro
      reprints), *Full art* (full-art or borderless), *Alternate art* (an illustration other than
      the one most of the card's printings use), *First printing*, *Most recent printing*
-     (released ones only), and *A specific set…*, which opens a popup listing every paper set
+     (released ones only), *As on the imported deck page* (the printing the deck page gives,
+     offered only with Archidekt, CubeCobra, precons and pasted Moxfield / Arena exports, or a
+     loaded list that has them), and *A specific set…*, which opens a popup listing every paper set
      (newest first, with its symbol, code and year; filtered by name or code as you type, Enter
      picks the first match): the chosen set becomes a criterion of its own, so sets can be added
      several times and placed anywhere among the other criteria.
      A card takes its printing from the first criterion it has one for — in the card language
      when it exists there, else in English with the translation overlay — so *Old frame* then
      *Double Masters* then *Full art* gives old-frame cards where they exist, else their Double
-     Masters printing, else a full-art one. Criteria come before the deck page's own printing.
+     Masters printing, else a full-art one; *As on the imported deck page* first keeps the
+     deck's artworks, translated by overlay when they were never printed in the card language.
      Tokens only follow set criteria (the token translation overlay is calibrated on the modern
      token frame).
-   - Fallback, for cards no criterion matched: *Fewest translations* (default: the most
+   - Cards no criterion matched get the fewest translations, with no setting: the most
      classic-looking printing in the card language, or, for a deck that gives each card's
      printing, that printing when it exists in the card language, else a printing in that
-     language, else the deck's printing in English with the translation overlay), or *As on the
-     deck page* (Archidekt, CubeCobra, precons, pasted Moxfield / Arena exports, with a card
-     language other than English: exactly the deck page's printings, translated by overlay when
-     they were never printed in the card language). The fallback is remembered per source tab;
-     the Moxfield tab starts on *As on the deck page*, the others on *Fewest translations*.
-     With English cards the fallback list is hidden: every printing is English, so both come down
-     to the deck page's printing, else the most classic-looking one.
+     language, else the deck's printing in English with the translation overlay. A *As on the
+     deck page* fallback picked in an earlier version becomes a last *As on the imported deck
+     page* criterion.
 
    The rules the list was built with (taken by **Load Cards** or **Update the list**) also pick
    the printing of cards added later with the "+" tile — even if the controls were changed since
