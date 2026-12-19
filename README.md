@@ -18,8 +18,10 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
      (which a pasted Moxfield URL opens) gives the steps above its paste box ("Paste the decklist here"):
      1. on the deck's Moxfield page, **More** → **Download / Export**;
      2. **Copy for Moxfield** — the only one of its formats that keeps each card's set and collector
-        number (`1 Sol Ring (SLD) 2560 *F*`; *Copy for Arena / MTGO / Plain Text* only copy names);
-     3. paste the list and **Load Cards**.
+        number (`1 Sol Ring (SLD) 2560 *F*`; *Copy for Arena / MTGO / Plain Text* only copy names) —
+        then paste the list in the box;
+     3. optionally, the *As on the imported deck page* criterion (see **Preferred versions**) to
+        print exactly the versions used on the page.
    - **Precons** lists the official preconstructed decks from [MTGJSON](https://mtgjson.com), all of
      them in a scrolling list (Commander decks by default; a type filter offers the others — theme decks, duel decks,
      Jumpstart, Secret Lair drops…, digital-only products left out), searched by deck name, set
@@ -35,9 +37,7 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    A pasted list with printings (Moxfield's or Arena's format) keeps each card's printing, like a
    deck page, and is grouped by card type like one. Foil / etched markers (`*F*`, `*E*`) are
    ignored, Moxfield's "Front / Back" double-faced names are read as `Front // Back`, and
-   `SIDEBOARD:` / `MAYBEBOARD:` headers fill the sideboard and "Considering" boards. The
-   Moxfield tab's steps end with an optional one: adding the *As on the imported deck page* criterion (see
-   **Preferred versions**), which prints exactly those printings. With the active tab's field empty, **Load Cards** offers to start an empty
+   `SIDEBOARD:` / `MAYBEBOARD:` headers fill the sideboard and "Considering" boards. With the active tab's field empty, **Load Cards** offers to start an empty
    deck built card by card with the "+" tile.
 2. Pick a **card language** (it starts on the interface language, see below), the **preferred
    versions**, and tick under **Also include** (a checklist like the print settings', one box per line) the
