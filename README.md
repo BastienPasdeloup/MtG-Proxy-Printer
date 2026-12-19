@@ -40,8 +40,8 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
    ignored, Moxfield's "Front / Back" double-faced names are read as `Front // Back`, and
    `SIDEBOARD:` / `MAYBEBOARD:` headers fill the sideboard and "Considering" boards. With the active tab's field empty, **Load Cards** offers to start an empty
    deck built card by card with the "+" tile.
-2. Pick a **card language** (it starts on the interface language, see below), the **preferred
-   versions**, and tick under **Also include** (a checklist like the print settings', one box per line) the
+2. Pick a **card language** (the **Language** dropdown; it starts on the interface language, see
+   below), the **preferred versions**, and tick under **Also include** (a checklist like the print settings', one box per line) the
    sideboard, the "Considering" board and the **tokens** (and emblems)
    created by the deck's cards (unticked by default — they appear in their own category at the
    end of the grid, translated like any other card, and disappear automatically when their last
