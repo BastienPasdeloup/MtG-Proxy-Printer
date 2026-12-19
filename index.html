@@ -70,11 +70,12 @@
               data-i18n="source.manual">Manual entry</button>
           </div>
           <div id="source-panel" class="source-panel" role="tabpanel" aria-labelledby="source-label">
-            <!-- Every tab: its text first (label, hint or steps), then its field -->
-            <label for="deck-url" id="deck-url-label" class="source-text">Archidekt deck URL</label>
-            <p id="source-hint" class="source-text hidden"></p>
-            <div id="moxfield-steps" class="source-text hidden" data-i18n-html="moxfield.help"><p>Moxfield no longer lets other sites read its decks, so a Moxfield URL cannot be loaded here. Copy the list from Moxfield instead:</p><ol><li>On the deck's Moxfield page, click <strong>More</strong>, then <strong>Download / Export</strong>.</li><li>Click <strong>Copy for Moxfield</strong>: it is the only format that keeps the set and collector number of each card (<code>1 Sol Ring (SLD) 2560 *F*</code>). The other buttons only copy the names.</li><li>Paste the list in the box below and click <strong>Load Cards</strong>.</li></ol></div>
-            <input type="url" id="deck-url" placeholder="https://…">
+            <!-- Every tab: its text if any (CubeCobra's two kinds of URL, the
+                 Moxfield steps, the precons' origin), then its field; the URL
+                 field is named by its aria-label -->
+            <div id="source-hint" class="source-text hidden"></div>
+            <div id="moxfield-steps" class="source-text hidden" data-i18n-html="moxfield.help"><ol><li>On the deck's Moxfield page, click <strong>More</strong>, then <strong>Download / Export</strong>.</li><li>Click <strong>Copy for Moxfield</strong>, then paste the list in the box below.</li></ol></div>
+            <input type="url" id="deck-url" placeholder="https://…" aria-label="Archidekt deck URL">
             <textarea id="deck-text" class="hidden" rows="8" aria-labelledby="source-label"
               placeholder="4 Lightning Bolt&#10;2 Counterspell&#10;&#10;Sideboard&#10;2 Duress"></textarea>
             <div id="precon-wrap" class="hidden">

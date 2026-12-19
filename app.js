@@ -4048,7 +4048,7 @@ const SOURCES = {
   moxfield: { text: true },
   mtgtop8: { site: /mtgtop8\.com/i, placeholder: "https://mtgtop8.com/event?e=…&d=…" },
   precon: { precon: true, hint: "source.hint.precon" },
-  manual: { text: true, hint: "source.hint.manual" },
+  manual: { text: true },
 };
 let deckSource = "archidekt";
 const MANUAL_PLACEHOLDER = $("deck-text").placeholder; // an example decklist
@@ -4070,18 +4070,18 @@ function showSource() {
     tab.setAttribute("aria-selected", on);
     tab.tabIndex = on ? 0 : -1;
   }
-  $("deck-url-label").classList.toggle("hidden", !src.site);
   $("deck-url").classList.toggle("hidden", !src.site);
   $("deck-text").classList.toggle("hidden", !src.text);
   $("precon-wrap").classList.toggle("hidden", !src.precon);
   $("moxfield-steps").classList.toggle("hidden", deckSource !== "moxfield");
   if (src.site) {
     const site = document.querySelector(`.source-tab[data-source="${deckSource}"]`).textContent;
-    $("deck-url-label").textContent = deckSource === "cubecobra" ? t("source.url.cube") : t("source.url", { site });
+    $("deck-url").setAttribute("aria-label",
+      deckSource === "cubecobra" ? t("source.url.cube") : t("source.url", { site }));
     $("deck-url").placeholder = src.placeholder;
   }
   $("deck-text").placeholder = deckSource === "moxfield" ? t("source.paste") : MANUAL_PLACEHOLDER;
-  $("source-hint").textContent = src.hint ? t(src.hint) : "";
+  $("source-hint").innerHTML = src.hint ? t(src.hint) : ""; // our own strings
   $("source-hint").classList.toggle("hidden", !src.hint);
   if (src.precon) renderPrecons();
 }

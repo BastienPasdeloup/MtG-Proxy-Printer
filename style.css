@@ -443,7 +443,8 @@ summary {
   margin: 0 0 0.4rem;
 }
 
-.source-text ol {
+.source-text ol,
+.source-text ul {
   margin: 0.2rem 0 0.5rem;
   padding-left: 1.4rem;
 }

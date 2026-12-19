@@ -7,7 +7,9 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
 
 1. Pick the **decklist source** tab: **Archidekt**, **CubeCobra**, **Moxfield**, **MTGTop8**,
    **Precons** or **Manual entry**. Only the active tab is read, and the tab is remembered in the
-   browser. Every tab shows its explanation the same way, as plain text above its field.
+   browser. Only the tabs that need one show an explanation, as plain text above their field
+   (CubeCobra's two kinds of URL, the Moxfield steps, the precons' origin); the URL tabs and the
+   manual entry show their field alone, with an example as placeholder.
    - **Archidekt** (`archidekt.com/decks/…`), **CubeCobra** and **MTGTop8**
      (`mtgtop8.com/event?e=…&d=…`) take the deck's URL. Pasting a URL from another site switches to
      its tab. A CubeCobra address may be either a drafted deck (`cubecobra.com/cube/deck/…`) or a
