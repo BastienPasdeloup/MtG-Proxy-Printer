@@ -4047,7 +4047,7 @@ const SOURCES = {
     hint: "source.hint.cubecobra" },
   moxfield: { text: true },
   mtgtop8: { site: /mtgtop8\.com/i, placeholder: "https://mtgtop8.com/event?e=…&d=…" },
-  precon: { precon: true, hint: "source.hint.precon" },
+  precon: { precon: true },
   manual: { text: true },
 };
 let deckSource = "archidekt";
