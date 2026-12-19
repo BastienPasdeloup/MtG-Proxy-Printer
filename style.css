@@ -82,6 +82,12 @@ header {
   font-size: 1rem;
   line-height: 1;
 }
+/* No text line to set its height: as tall as the other buttons */
+.gh-btn.icon-only {
+  align-self: stretch;
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
 #ui-lang .flag {
   font-size: 1.05rem;
   line-height: 1;

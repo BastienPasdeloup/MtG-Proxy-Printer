@@ -160,8 +160,8 @@ A static web app to print Magic: The Gathering proxies from a decklist, hosted o
 Nothing is stored server-side — the app has no backend and keeps everything in the page, so it warns
 before you leave once a deck is loaded.
 
-The top-right buttons, after *Star on GitHub*, end with **⚔️ FaB Proxy Printer**, a link to the sister
-site for [Flesh and Blood](https://bastienpasdeloup.github.io/FaB-Proxy-Printer/).
+The top-right buttons, after *Star on GitHub*, end with a **⚔️** icon (the FaB Proxy Printer sword), a
+link to the sister site for [Flesh and Blood](https://bastienpasdeloup.github.io/FaB-Proxy-Printer/).
 
 ## Interface language
 
