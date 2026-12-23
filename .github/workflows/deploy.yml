@@ -1,6 +1,7 @@
-# GitHub Pages serves the gh-pages branch (a mirror of main). This workflow
-# keeps it in sync automatically: every push to main is force-pushed to
-# gh-pages, which triggers the Pages build and deployment.
+# GitHub Pages serves the gh-pages branch: main, with the version written in
+# the address of the scripts and of the style sheet. This workflow keeps it
+# in sync automatically: every push to main is force-pushed to gh-pages,
+# which triggers the Pages build and deployment.
 name: Deploy to GitHub Pages
 
 on:
@@ -22,5 +23,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Mirror main to gh-pages
-        run: git push origin HEAD:gh-pages --force
+      # A browser keeps the scripts for a while: with the version in their
+      # address, reloading the page always brings the ones that go with it.
+      - name: Stamp the scripts and the style sheet with this version
+        run: |
+          v=$(git rev-parse --short "$GITHUB_SHA")
+          sed -i -E "s#(href|src)=\"(style\.css|i18n\.js|app\.js)\"#\1=\"\2?v=$v\"#" index.html
+          grep -q "app.js?v=$v" index.html || echo "::warning::index.html was not stamped with the version."
+      - name: Publish to gh-pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet --all --allow-empty --message "Deploy $(git rev-parse --short "$GITHUB_SHA")"
+          git push origin HEAD:gh-pages --force
